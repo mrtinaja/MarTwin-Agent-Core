@@ -1,0 +1,5 @@
+import { useId } from 'react';
+export default function Logo({ compact = false }: { compact?: boolean }) {
+  const id = useId().replace(/:/g, '');
+  return <span className={'brand ' + (compact ? 'compact' : '')}><svg viewBox="100 12 240 108" aria-hidden="true"><defs><filter id={id} x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="6" /></filter></defs><g fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="10"><path className="human-mark" d="M126 29 H166 Q172 29 168 35 L149 59 Q145 65 149 71 L168 95 Q172 101 166 101 H126" /><path className="ai-mark" d="M314 29 H274 Q268 29 272 35 L291 59 Q295 65 291 71 L272 95 Q268 101 274 101 H314" /></g><circle className="logo-wave" cx="220" cy="65" r="14" fill="none" stroke="currentColor" strokeWidth="1.2" /><g className="logo-core"><circle cx="220" cy="65" r="13" fill="currentColor" opacity=".6" filter={`url(#${id})`} /><circle cx="220" cy="65" r="6" fill="#dcfcff" /><circle cx="219" cy="64" r="2.5" fill="white" /></g></svg>{!compact && <span>MarTwin<span className="brand-dot">.</span></span>}</span>;
+}

@@ -1,6 +1,4 @@
-# MarTwin en Render (Blueprint): un servicio web Node con Next.js, plan gratis.
-# Sin créditos de IA del hosting: cada usuario carga sus claves en /claves.
-# Las claves del servidor son opcionales (respaldo para quien no cargue ninguna).
+# Actualiza el servicio existente sin aprovisionar recursos pagos.
 services:
   - type: web
     name: martwin
@@ -8,15 +6,21 @@ services:
     plan: free
     region: ohio
     branch: deploy/render
-    buildCommand: npm ci && npm run build
+    rootDir: web
+    buildCommand: npm ci --no-audit --no-fund && npm run build
     startCommand: npm start
-    healthCheckPath: /claves
+    healthCheckPath: /api/health
+    autoDeployTrigger: off
     envVars:
       - key: NODE_VERSION
-        value: 22.11.0
+        value: 22.22.0
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
       - key: NEXTAUTH_URL
         value: https://martwin.onrender.com
       - key: NEXTAUTH_SECRET
+        generateValue: true
+      - key: CREDENTIAL_ENCRYPTION_KEY
         generateValue: true
       - key: GOOGLE_CLIENT_ID
         sync: false
