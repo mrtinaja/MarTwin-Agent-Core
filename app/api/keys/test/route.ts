@@ -22,7 +22,7 @@ async function listJson(url: string, headers: Record<string, string> = {}) {
 async function testProvider(provider: string, key: string): Promise<TestResult> {
   switch (provider) {
     case "anthropic": {
-      const client = new Anthropic({ apiKey: key });
+      const client = new Anthropic({ apiKey: key, baseURL: "https://api.anthropic.com" });
       const models: string[] = [];
       for await (const model of client.models.list()) {
         models.push(model.id);

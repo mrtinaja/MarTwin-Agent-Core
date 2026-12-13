@@ -9,7 +9,7 @@ import type {
 } from "openai/resources/responses/responses";
 import fs from "fs";
 import path from "path";
-import { currentKeys, runWithUserKeys } from "@/lib/userKeys";
+import { baseUrlFor, currentKeys, runWithUserKeys } from "@/lib/userKeys";
 import { createClaudeText } from "@/lib/anthropicProvider";
 
 export const runtime = "nodejs";
@@ -92,7 +92,8 @@ const openRouterAppName =
 
 // --- Claves y modelos del pedido en curso (ver lib/userKeys.ts) ---
 function getOpenAIClient() {
-  return new OpenAI({ apiKey: currentKeys().openai || "missing-openai-key" });
+  const apiKey = currentKeys().openai || "missing-openai-key";
+  return new OpenAI({ apiKey, baseURL: baseUrlFor("openai", apiKey) });
 }
 
 function userModelFor(provider: string) {

@@ -88,3 +88,15 @@ export function runWithUserKeys<T>(req: Request, fn: () => T): T {
 export function currentKeys(): UserKeys {
   return requestKeys.getStore() || envKeys();
 }
+
+// Netlify agrega ANTHROPIC_BASE_URL / OPENAI_BASE_URL para su AI Gateway, y los SDK las toman solos.
+// Esa ruta solo sirve con la clave del servidor; con la clave del usuario se va a la API oficial.
+const OFFICIAL_BASE_URLS = {
+  anthropic: "https://api.anthropic.com",
+  openai: "https://api.openai.com/v1",
+} as const;
+
+export function baseUrlFor(provider: keyof typeof OFFICIAL_BASE_URLS, key: string): string | undefined {
+  const serverKey = provider === "anthropic" ? envKeys().anthropic : envKeys().openai;
+  return key && key === serverKey ? undefined : OFFICIAL_BASE_URLS[provider];
+}

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { baseUrlFor } from "@/lib/userKeys";
 
 // Proveedor Claude (Anthropic) para el chat de MarTwin.
 // La clave llega por pedido (la carga el usuario en "Claves") o, si no, del servidor.
@@ -66,7 +67,7 @@ export async function createClaudeText({
     throw new Error("Missing ANTHROPIC_API_KEY");
   }
 
-  const client = new Anthropic({ apiKey });
+  const client = new Anthropic({ apiKey, baseURL: baseUrlFor("anthropic", apiKey) });
 
   const content: ClaudeContent[] = [
     ...uploadedFiles.map(fileToContent).filter((part): part is ClaudeContent => part !== null),

@@ -3,7 +3,7 @@ export const revalidate = 0;
 export const runtime = "nodejs";
 
 import OpenAI from "openai";
-import { readUserKeys } from "@/lib/userKeys";
+import { baseUrlFor, readUserKeys } from "@/lib/userKeys";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/auth";
 
@@ -14,7 +14,7 @@ type ChatMessage = {
 
 // La clave sale del pedido (pantalla "Claves") o, si no, del servidor.
 function getOpenAIClient(apiKey: string): OpenAI {
-  return new OpenAI({ apiKey });
+  return new OpenAI({ apiKey, baseURL: baseUrlFor("openai", apiKey) });
 }
 
 function normalizeMessages(messages: unknown): ChatMessage[] {
