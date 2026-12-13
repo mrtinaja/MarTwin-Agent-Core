@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MarTwin
 
-## Getting Started
+Agente personal con chat de IA e integración con Gmail, Drive, Calendar y Google Docs (Next.js).
 
-First, run the development server:
+**En la web:** https://martwin.onrender.com (Render, plan gratis; se duerme tras 15 min sin visitas y tarda ~1 min en despertar).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Cómo se usa
+
+- Cualquiera puede entrar. En **Claves** (`/claves`) cada usuario conecta su IA:
+  - **OpenRouter** con un clic (sin copiar claves): Claude, GPT, Gemini, Llama, etc.
+  - O pega su clave de **Claude (Anthropic)**, **OpenAI** o **Gemini**, la prueba con "Probar" y elige el modelo.
+  - Las claves se guardan solo en su navegador y viajan en cada pedido a `/api` (cabeceras `x-martwin-*`); el servidor no las guarda.
+- **Gmail, Drive y Calendar**: "Entrar con Google". Cada usuario ve solo sus datos.
+- Si alguien no carga claves, el chat usa las del servidor si las hay; si no, le pide que cargue una. El sitio no depende de créditos de IA del hosting.
+
+## Volver a publicar
+
+Render publica solo cada vez que se sube un commit a la rama `deploy/render` (está en `render.yaml`):
+
+```powershell
+git push origin deploy/render
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Para forzar un deploy sin cambios: en el panel de Render, servicio `martwin` → **Manual Deploy → Deploy latest commit**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+La primera vez se crea desde Render: **New → Blueprint**, repo `mrtinaja/MarTwin-Agent-Core`, rama `deploy/render`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Variables de entorno (panel de Render)
 
-## Learn More
+| Variable | Para qué |
+|---|---|
+| `NEXTAUTH_URL` | `https://martwin.onrender.com` (ya viene en `render.yaml`) |
+| `NEXTAUTH_SECRET` | Secreto interno de la sesión (Render lo genera solo) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | App OAuth de Google para "Entrar con Google" |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | Opcionales: respaldo del servidor para quien no cargue claves (lo gasta cualquiera; ponele tope en el proveedor) |
+| `AI_PROVIDER` | Opcional: proveedor de respaldo (`openai`, `anthropic`, `gemini`, `openrouter`) |
 
-To learn more about Next.js, take a look at the following resources:
+En la app OAuth de Google (Google Cloud → Credenciales) tienen que figurar:
+- Origen autorizado: `https://martwin.onrender.com`
+- URIs de redireccionamiento: `https://martwin.onrender.com/api/auth/callback/google` y `https://martwin.onrender.com/api/google/oauth/callback`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Mientras la app de Google no esté verificada, solo pueden entrar los usuarios de prueba que se agreguen en la pantalla de consentimiento (hasta 100).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Desarrollo local
 
-## Deploy on Vercel
+```powershell
+npm install
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Abrí http://localhost:3000. Variables en `.env.local` (no se sube al repo).
