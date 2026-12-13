@@ -2,8 +2,9 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const runtime = "nodejs";
 
-import { google } from "googleapis";
 import { NextResponse } from "next/server";
+import { getUserDriveClient, driveFolderIdFrom, GoogleNotSignedInError } from "@/lib/googleUser";
+import { currentKeys, runWithUserKeys } from "@/lib/userKeys";
 
 type DriveFileItem = {
   id?: string | null;
@@ -44,7 +45,7 @@ function escapeDriveQueryValue(value: string) {
 }
 
 function getGoogleDriveFolderId() {
-  return process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
+  return driveFolderIdFrom(currentKeys().driveFolderId) || undefined;
 }
 
 function getGoogleDriveFolderUrl() {
@@ -57,33 +58,6 @@ function getGoogleDriveFolderUrl() {
   return `https://drive.google.com/drive/folders/${folderId}`;
 }
 
-function getOAuthDriveClient() {
-  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI?.trim();
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
-
-  if (!clientId || !clientSecret || !redirectUri || !refreshToken) {
-    throw new Error(
-      "Faltan GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI o GOOGLE_REFRESH_TOKEN."
-    );
-  }
-
-  const oauth2Client = new google.auth.OAuth2(
-    clientId,
-    clientSecret,
-    redirectUri
-  );
-
-  oauth2Client.setCredentials({
-    refresh_token: refreshToken,
-  });
-
-  return google.drive({
-    version: "v3",
-    auth: oauth2Client,
-  });
-}
 
 function buildDriveQuery(query: string) {
   const filters: string[] = ["trashed = false"];
@@ -96,13 +70,19 @@ function buildDriveQuery(query: string) {
 }
 
 export async function GET(req: Request) {
+  return runWithUserKeys(req, () => handleGet(req));
+}
+
+async function handleGet(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const query = searchParams.get("q") || "";
     const mode = searchParams.get("mode");
     const isIndex = mode === "index";
 
-    const cacheKey = `all-accessible-${query}-${mode || "list"}`;
+    const { drive, email } = await getUserDriveClient();
+    // La caché es por usuario: nadie ve archivos de otro.
+    const cacheKey = `${email}-${query}-${mode || "list"}`;
     const cached = driveCache.get(cacheKey);
 
     if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
@@ -114,7 +94,6 @@ export async function GET(req: Request) {
       });
     }
 
-    const drive = getOAuthDriveClient();
     const qFilter = buildDriveQuery(query);
 
     const response = await drive.files.list({
@@ -155,6 +134,10 @@ export async function GET(req: Request) {
 
     return NextResponse.json(result);
   } catch (error: unknown) {
+    if (error instanceof GoogleNotSignedInError) {
+      return NextResponse.json({ error: error.message }, { status: 401 });
+    }
+
     const message = getErrorMessage(error);
 
     console.error("❌ DRIVE_CRITICAL_ERROR:", message);

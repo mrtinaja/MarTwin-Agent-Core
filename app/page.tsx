@@ -52,35 +52,20 @@ const LiveTimer = ({ startTime }: { startTime: string }) => {
   );
 };
 
+// Clockify se quitó de la versión web: el historial queda vacío.
+const activityEntries: any[] = [];
+
 export default function Dashboard() {
   const { data: session, status } = useSession();
 
   const [mounted, setMounted] = useState(false);
   const [ping, setPing] = useState(16);
   const [netData, setNetData] = useState<any[]>([]);
-  const [clockifyEntries, setClockifyEntries] = useState<any[]>([]);
-  const [isLoadingClockify, setIsLoadingClockify] = useState(true);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const fetchClockifyData = useCallback(async () => {
-    try {
-      const res = await fetch("/api/clockify/entries", {
-        cache: "no-store",
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setClockifyEntries(Array.isArray(data) ? data : []);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoadingClockify(false);
-    }
-  }, []);
 
   useEffect(() => {
     if (status === "authenticated" && mounted) {
@@ -90,8 +75,6 @@ export default function Dashboard() {
           down: Math.floor(Math.random() * 200) + 200,
         }))
       );
-
-      fetchClockifyData();
 
       const interval = setInterval(() => {
         setNetData((prev) => {
@@ -114,18 +97,16 @@ export default function Dashboard() {
         setPing(Math.floor(Math.random() * 3) + 15);
       }, 2500);
 
-      const clockInterval = setInterval(fetchClockifyData, 15000);
 
       return () => {
         clearInterval(interval);
-        clearInterval(clockInterval);
       };
     }
-  }, [status, mounted, fetchClockifyData]);
+  }, [status, mounted]);
 
   const activeTimer = useMemo(
-    () => clockifyEntries.find((e: any) => !e.endTime),
-    [clockifyEntries]
+    () => activityEntries.find((e: any) => !e.endTime),
+    [activityEntries]
   );
 
   const maxRate = useMemo(
@@ -334,13 +315,12 @@ export default function Dashboard() {
           </div>
 
           <div className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto pr-2">
-            {isLoadingClockify ? (
-              <div className="flex items-center gap-2 text-xs opacity-50 italic">
-                <Loader2 size={12} className="animate-spin" /> Consultando
-                servidor...
+            {activityEntries.length === 0 ? (
+              <div className="text-xs opacity-50 italic">
+                Sin actividad registrada.
               </div>
             ) : (
-              clockifyEntries.map((e: any) => {
+              activityEntries.map((e: any) => {
                 const isLive = !e.endTime;
 
                 return (

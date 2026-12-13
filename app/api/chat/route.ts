@@ -9,12 +9,11 @@ import type {
 } from "openai/resources/responses/responses";
 import fs from "fs";
 import path from "path";
+import { currentKeys, runWithUserKeys } from "@/lib/userKeys";
+import { createClaudeText } from "@/lib/anthropicProvider";
 
 export const runtime = "nodejs";
 
-const aiProvider = (process.env.AI_PROVIDER || "openai")
-  .trim()
-  .toLowerCase();
 
 const enableGeminiFallback =
   (process.env.ENABLE_GEMINI_FALLBACK || "true").trim().toLowerCase() !==
@@ -29,15 +28,8 @@ const enableOpenRouterVisualFallback =
     .trim()
     .toLowerCase() !== "false";
 
-const openaiApiKey = (process.env.OPENAI_API_KEY || "")
-  .trim()
-  .replace(/^["']|["']$/g, "");
 
-const openai = new OpenAI({
-  apiKey: openaiApiKey || "missing-openai-key",
-});
 
-const chatModel = process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini";
 
 const visualOutputTokenLimit = Number(
   process.env.OPENAI_VISUAL_MAX_OUTPUT_TOKENS || 9000
@@ -51,19 +43,8 @@ const imageDetail = (
   process.env.OPENAI_IMAGE_DETAIL || "auto"
 ) as "low" | "high" | "auto";
 
-const geminiApiKey = (
-  process.env.GEMINI_API_KEY ||
-  process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
-  ""
-)
-  .trim()
-  .replace(/^["']|["']$/g, "");
 
-const geminiModel = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
 
-const openRouterApiKey = (process.env.OPENROUTER_API_KEY || "")
-  .trim()
-  .replace(/^["']|["']$/g, "");
 
 const openRouterModel = (
   process.env.OPENROUTER_MODEL || "openrouter/free"
@@ -73,7 +54,7 @@ const defaultOpenRouterModelList = [openRouterModel, "openrouter/free"].filter(
   (model, index, array) => array.indexOf(model) === index
 );
 
-const openRouterModelList = (
+const envOpenRouterModelList = (
   process.env.OPENROUTER_MODEL_LIST || defaultOpenRouterModelList.join(",")
 )
   .split(",")
@@ -88,7 +69,7 @@ const defaultOpenRouterVisionModelList = [
   "openrouter/free",
 ];
 
-const openRouterVisionModelList = (
+const envOpenRouterVisionModelList = (
   process.env.OPENROUTER_VISION_MODEL_LIST ||
   defaultOpenRouterVisionModelList.join(",")
 )
@@ -103,10 +84,41 @@ const openRouterVisionModelList = (
   .filter((model, index, array) => array.indexOf(model) === index);
 
 const openRouterSiteUrl =
-  process.env.OPENROUTER_SITE_URL || "http://localhost:3000";
+  process.env.OPENROUTER_SITE_URL || process.env.NEXTAUTH_URL || "http://localhost:3000";
 
 const openRouterAppName =
   process.env.OPENROUTER_APP_NAME || "MarTwin AI Assistant";
+
+
+// --- Claves y modelos del pedido en curso (ver lib/userKeys.ts) ---
+function getOpenAIClient() {
+  return new OpenAI({ apiKey: currentKeys().openai || "missing-openai-key" });
+}
+
+function userModelFor(provider: string) {
+  const keys = currentKeys();
+  return keys.aiProvider === provider ? keys.aiModel : "";
+}
+
+function currentChatModel() {
+  return userModelFor("openai") || process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini";
+}
+
+function currentGeminiModel() {
+  return (userModelFor("gemini") || process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+}
+
+function currentOpenRouterModelList() {
+  const chosen = userModelFor("openrouter");
+  return chosen ? [chosen, ...envOpenRouterModelList.filter((m) => m !== chosen)] : envOpenRouterModelList;
+}
+
+function currentOpenRouterVisionModelList() {
+  const chosen = userModelFor("openrouter");
+  return chosen
+    ? [chosen, ...envOpenRouterVisionModelList.filter((m) => m !== chosen)]
+    : envOpenRouterVisionModelList;
+}
 
 const sectors = [
   { id: "REQUIREMENTS", path: "documentacion/requirements" },
@@ -387,7 +399,7 @@ function getFastLocalReply(lastUserMessage: string) {
     );
 
   if (isShortGreeting) {
-    return "Hola, Martin. Estoy listo. Decime que queres armar, revisar o documentar.";
+    return "Hola. Estoy listo. Decime que queres armar, revisar o documentar.";
   }
 
   if (/^(status|estado|inicio)$/i.test(cleanMessage)) {
@@ -1952,7 +1964,7 @@ async function requestOpenRouterCompletion({
   return fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${openRouterApiKey}`,
+      Authorization: `Bearer ${currentKeys().openrouter}`,
       "Content-Type": "application/json",
       "HTTP-Referer": openRouterSiteUrl,
       "X-Title": openRouterAppName,
@@ -1981,8 +1993,8 @@ async function requestGeminiCompletion({
   });
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    geminiModel
-  )}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+    currentGeminiModel()
+  )}:generateContent?key=${encodeURIComponent(currentKeys().gemini)}`;
 
   return fetch(url, {
     method: "POST",
@@ -2033,14 +2045,14 @@ async function createOpenAITextStream({
   systemPrompt: string;
   maxOutputTokens: number;
 }) {
-  if (!openaiApiKey) {
+  if (!currentKeys().openai) {
     throw new Error("Missing OPENAI_API_KEY");
   }
 
   const input = buildResponseInput(messages, uploadedFiles, systemPrompt);
 
-  const response = await openai.responses.create({
-    model: chatModel,
+  const response = await getOpenAIClient().responses.create({
+    model: currentChatModel(),
     input,
     temperature: 0,
     max_output_tokens: maxOutputTokens,
@@ -2066,7 +2078,7 @@ async function createGeminiTextStream({
   uploadedFiles: UploadedFile[];
   maxOutputTokens: number;
 }) {
-  if (!geminiApiKey) {
+  if (!currentKeys().gemini) {
     throw new Error("Missing GEMINI_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY");
   }
 
@@ -2075,9 +2087,9 @@ async function createGeminiTextStream({
 
   console.log("[Gemini_Request_Debug]", {
     provider: "gemini",
-    model: geminiModel,
-    hasKey: Boolean(geminiApiKey),
-    keyPrefix: geminiApiKey.slice(0, 6),
+    model: currentGeminiModel(),
+    hasKey: Boolean(currentKeys().gemini),
+    keyPrefix: currentKeys().gemini.slice(0, 6),
     uploadedFiles: uploadedFiles.length,
     hasImage,
     hasPdf,
@@ -2119,7 +2131,7 @@ async function createGeminiTextStream({
   const outputText = extractGeminiText(payload).trim();
 
   console.log("[Gemini_Response_Debug]", {
-    model: geminiModel,
+    model: currentGeminiModel(),
     status: response.status,
     hasText: Boolean(outputText),
     responseLength: responseText.length,
@@ -2148,7 +2160,7 @@ async function createOpenRouterTextStream({
   models: string[];
   modeLabel: "text" | "vision";
 }) {
-  if (!openRouterApiKey) {
+  if (!currentKeys().openrouter) {
     throw new Error("Missing OPENROUTER_API_KEY");
   }
 
@@ -2164,9 +2176,9 @@ async function createOpenRouterTextStream({
     mode: modeLabel,
     transport: "non-stream",
     models: modelCandidates,
-    hasKey: Boolean(openRouterApiKey),
-    keyPrefix: openRouterApiKey.slice(0, 9),
-    keyLength: openRouterApiKey.length,
+    hasKey: Boolean(currentKeys().openrouter),
+    keyPrefix: currentKeys().openrouter.slice(0, 9),
+    keyLength: currentKeys().openrouter.length,
     uploadedFiles: uploadedFiles.length,
     hasImage,
     hasPdf,
@@ -2312,18 +2324,31 @@ async function createProviderTextStream({
 }) {
   const userPrompt = buildUserPrompt(messages);
 
-  if (aiProvider === "openrouter") {
+  if (currentKeys().aiProvider === "openrouter") {
     return createOpenRouterTextStream({
       systemPrompt,
       userPrompt,
       uploadedFiles,
       maxOutputTokens,
-      models: isVisualRequest ? openRouterVisionModelList : openRouterModelList,
+      models: isVisualRequest ? currentOpenRouterVisionModelList() : currentOpenRouterModelList(),
       modeLabel: isVisualRequest ? "vision" : "text",
     });
   }
 
-  if (aiProvider === "gemini") {
+  if (currentKeys().aiProvider === "anthropic") {
+    const text = await createClaudeText({
+      apiKey: currentKeys().anthropic,
+      model: userModelFor("anthropic"),
+      systemPrompt,
+      userPrompt,
+      uploadedFiles,
+      maxOutputTokens,
+    });
+
+    return buildPlainTextStream(text);
+  }
+
+  if (currentKeys().aiProvider === "gemini") {
     return createGeminiTextStream({
       systemPrompt,
       userPrompt,
@@ -2332,26 +2357,26 @@ async function createProviderTextStream({
     });
   }
 
-  if (aiProvider !== "openai" && aiProvider !== "auto") {
+  if (currentKeys().aiProvider !== "openai" && currentKeys().aiProvider !== "auto") {
     return buildPlainTextStream(
       [
-        `Proveedor IA no soportado: ${aiProvider}`,
+        `Proveedor IA no soportado: ${currentKeys().aiProvider}`,
         "",
-        "Usá uno de estos valores en .env.local:",
-        "- AI_PROVIDER=openai",
-        "- AI_PROVIDER=gemini",
-        "- AI_PROVIDER=openrouter",
-        "- AI_PROVIDER=auto",
+        "Elegí un proveedor válido en Claves:",
+        "- Claude (Anthropic)",
+        "- OpenAI",
+        "- Gemini",
+        "- OpenRouter",
       ].join("\n")
     );
   }
 
   try {
     console.log("[OpenAI_Request_Debug]", {
-      provider: aiProvider,
-      model: chatModel,
-      hasKey: Boolean(openaiApiKey),
-      keyPrefix: openaiApiKey.slice(0, 7),
+      provider: currentKeys().aiProvider,
+      model: currentChatModel(),
+      hasKey: Boolean(currentKeys().openai),
+      keyPrefix: currentKeys().openai.slice(0, 7),
       uploadedFiles: uploadedFiles.length,
       maxOutputTokens,
       geminiFallbackEnabled: enableGeminiFallback,
@@ -2375,12 +2400,12 @@ async function createProviderTextStream({
 
     let lastFallbackError: unknown = openAiError;
 
-    if (enableGeminiFallback && geminiApiKey) {
+    if (enableGeminiFallback && currentKeys().gemini) {
       try {
         console.warn("[Provider_Fallback_To_Gemini]", {
           reason:
             openAiError instanceof Error ? openAiError.message : "unknown",
-          model: geminiModel,
+          model: currentGeminiModel(),
         });
 
         return await createGeminiTextStream({
@@ -2404,14 +2429,14 @@ async function createProviderTextStream({
       isVisualRequest &&
       enableOpenRouterFallback &&
       enableOpenRouterVisualFallback &&
-      openRouterApiKey
+      currentKeys().openrouter
     ) {
       console.warn("[Provider_Fallback_To_OpenRouter_Vision]", {
         reason:
           lastFallbackError instanceof Error
             ? lastFallbackError.message
             : "OpenAI/Gemini unavailable",
-        models: openRouterVisionModelList,
+        models: currentOpenRouterVisionModelList(),
       });
 
       return createOpenRouterTextStream({
@@ -2419,7 +2444,7 @@ async function createProviderTextStream({
         userPrompt,
         uploadedFiles,
         maxOutputTokens,
-        models: openRouterVisionModelList,
+        models: currentOpenRouterVisionModelList(),
         modeLabel: "vision",
       });
     }
@@ -2439,13 +2464,13 @@ async function createProviderTextStream({
       );
     }
 
-    if (enableOpenRouterFallback && openRouterApiKey) {
+    if (enableOpenRouterFallback && currentKeys().openrouter) {
       console.warn("[Provider_Fallback_To_OpenRouter_Text]", {
         reason:
           lastFallbackError instanceof Error
             ? lastFallbackError.message
             : "OpenAI/Gemini unavailable",
-        models: openRouterModelList,
+        models: currentOpenRouterModelList(),
       });
 
       return createOpenRouterTextStream({
@@ -2453,7 +2478,7 @@ async function createProviderTextStream({
         userPrompt,
         uploadedFiles,
         maxOutputTokens,
-        models: openRouterModelList,
+        models: currentOpenRouterModelList(),
         modeLabel: "text",
       });
     }
@@ -2559,6 +2584,10 @@ function buildAnalysisInstructions() {
 }
 
 export async function POST(req: Request) {
+  return runWithUserKeys(req, () => handlePost(req));
+}
+
+async function handlePost(req: Request) {
   try {
     const body = await req.json();
 
@@ -2613,7 +2642,7 @@ export async function POST(req: Request) {
         isExplicitWorkspaceContextRequest(lastUserMessage));
 
     console.log("[MarTwin_File_Debug]", {
-      aiProvider,
+      aiProvider: currentKeys().aiProvider,
       geminiFallback: enableGeminiFallback,
       openRouterFallback: enableOpenRouterFallback,
       openRouterVisualFallback: enableOpenRouterVisualFallback,
@@ -2626,8 +2655,8 @@ export async function POST(req: Request) {
       isDetailedZurichMigrationRequest,
       shouldGenerateVisualOutput,
       shouldLoadLocalContext,
-      textModels: openRouterModelList,
-      visionModels: openRouterVisionModelList,
+      textModels: currentOpenRouterModelList(),
+      visionModels: currentOpenRouterVisionModelList(),
       names: uploadedFiles.map((file) => file.name),
       types: uploadedFiles.map((file) => file.type),
     });
@@ -2873,11 +2902,11 @@ ${contextFromDocs || "WAITING_FOR_COMMANDS"}`;
               ...validation.issues.map((issue) => `- ${issue}`),
               "",
               "Detalle técnico:",
-              `- Proveedor principal: ${aiProvider}`,
+              `- Proveedor principal: ${currentKeys().aiProvider}`,
               `- OpenRouter Vision Fallback: ${
                 enableOpenRouterVisualFallback ? "activo" : "inactivo"
               }`,
-              `- Modelos vision configurados: ${openRouterVisionModelList.join(
+              `- Modelos vision configurados: ${currentOpenRouterVisionModelList().join(
                 ", "
               )}`,
               "",
@@ -2942,7 +2971,7 @@ ${contextFromDocs || "WAITING_FOR_COMMANDS"}`;
           `Reintentá en aproximadamente ${retrySeconds} segundos.`,
           "",
           "Detalle técnico:",
-          `- OPENROUTER_VISION_MODEL_LIST=${openRouterVisionModelList.join(",")}`,
+          `- OPENROUTER_VISION_MODEL_LIST=${currentOpenRouterVisionModelList().join(",")}`,
         ].join("\n"),
         {
           status: 429,
@@ -2979,7 +3008,7 @@ ${contextFromDocs || "WAITING_FOR_COMMANDS"}`;
         "",
         message,
         "",
-        "Revisá las variables de entorno y la consola del servidor.",
+        "Revisá tus claves en la pantalla Claves (/claves).",
       ].join("\n"),
       {
         status: 500,

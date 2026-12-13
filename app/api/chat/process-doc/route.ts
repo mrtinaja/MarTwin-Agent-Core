@@ -3,6 +3,7 @@ export const revalidate = 0;
 export const runtime = "nodejs";
 
 import OpenAI from "openai";
+import { readUserKeys } from "@/lib/userKeys";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/auth";
 
@@ -11,13 +12,9 @@ type ChatMessage = {
   content: string;
 };
 
-// Se crea al usarlo: así el build no exige OPENAI_API_KEY.
-let openaiClientInstance: OpenAI | null = null;
-function getOpenAIClient(): OpenAI {
-  if (!openaiClientInstance) {
-    openaiClientInstance = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  }
-  return openaiClientInstance;
+// La clave sale del pedido (pantalla "Claves") o, si no, del servidor.
+function getOpenAIClient(apiKey: string): OpenAI {
+  return new OpenAI({ apiKey });
 }
 
 function normalizeMessages(messages: unknown): ChatMessage[] {
@@ -61,10 +58,12 @@ function normalizeMessages(messages: unknown): ChatMessage[] {
 
 export async function POST(req: Request) {
   try {
-    if (!process.env.OPENAI_API_KEY) {
+    const keys = readUserKeys(req);
+
+    if (!keys.openai) {
       return Response.json(
         {
-          error: "Falta OPENAI_API_KEY.",
+          error: "Falta la clave de OpenAI: cargala en Claves.",
         },
         { status: 500 }
       );
@@ -96,7 +95,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const response = await getOpenAIClient().chat.completions.create({
+    const response = await getOpenAIClient(keys.openai).chat.completions.create({
       model: process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
       stream: true,
       temperature: 0.1,

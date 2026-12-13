@@ -4,7 +4,8 @@ import path from "path";
 import { PassThrough } from "stream";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
-import { google } from "googleapis";
+import { getUserDriveClient, driveFolderIdFrom, GoogleNotSignedInError } from "@/lib/googleUser";
+import { readUserKeys } from "@/lib/userKeys";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -152,42 +153,15 @@ function bufferToStream(buffer: Buffer) {
   return stream;
 }
 
-function getOAuthDriveClient() {
-  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI?.trim();
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
-
-  if (!clientId || !clientSecret || !redirectUri || !refreshToken) {
-    throw new Error(
-      "Faltan GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI o GOOGLE_REFRESH_TOKEN."
-    );
-  }
-
-  const oauth2Client = new google.auth.OAuth2(
-    clientId,
-    clientSecret,
-    redirectUri
-  );
-
-  oauth2Client.setCredentials({
-    refresh_token: refreshToken,
-  });
-
-  return google.drive({
-    version: "v3",
-    auth: oauth2Client,
-  });
-}
 
 export async function POST(req: Request) {
   try {
     const data = (await req.json()) as GenerateGoogleDocRequest;
-    const drive = getOAuthDriveClient();
+    const { drive } = await getUserDriveClient();
 
     const buffer = generateDocxBuffer(data);
     const reportName = sanitizeFileName(data.nombre_reporte || "Informe_Squad");
-    const googleDriveFolderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim();
+    const googleDriveFolderId = driveFolderIdFrom(readUserKeys(req).driveFolderId) || undefined;
 
     const createdFile = await drive.files.create({
       requestBody: {
@@ -225,6 +199,10 @@ export async function POST(req: Request) {
       folderUrl,
     });
   } catch (error: unknown) {
+    if (error instanceof GoogleNotSignedInError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 401 });
+    }
+
     const details = getGoogleErrorDetails(error);
 
     console.error("GOOGLE_DOCS_GENERATION_ERROR:", {

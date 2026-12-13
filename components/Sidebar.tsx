@@ -20,12 +20,21 @@ import {
   Moon,
   Sun,
   HeartPulse,
+  KeyRound,
+  Menu,
+  X,
 } from "lucide-react";
 
 export default function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
   const [isDarkMode, setIsDarkMode] = useState(false);
+  // En celular el menú queda oculto y se abre con el botón ☰.
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setIsMobileOpen(false);
+  }, [pathname]);
 
   const isSquad = session?.user?.email?.endsWith("@squad.com.ar");
 
@@ -61,11 +70,29 @@ export default function Sidebar() {
     { href: "/calendar", label: "Schedule", icon: CalendarDays },
     { href: "/docs", label: "Documentation", icon: FileText },
     { href: "/tasks", label: "Action Plans", icon: StickyNote },
+    { href: "/claves", label: "Claves", icon: KeyRound },
     { href: "/health", label: "Health", icon: HeartPulse },
   ];
 
   return (
-    <aside className="z-50 flex h-screen w-64 min-w-[256px] flex-col overflow-hidden border-r border-[#1e1248]/10 bg-[#fbf9ff] p-6 font-sans shadow-[4px_0_24px_rgba(30,18,72,0.05)] transition-colors duration-300 dark:border-white/10 dark:bg-[#0f0a24] dark:shadow-[4px_0_28px_rgba(0,0,0,0.35)]">
+    <>
+    <button
+      type="button"
+      onClick={() => setIsMobileOpen((open) => !open)}
+      aria-label={isMobileOpen ? "Cerrar menú" : "Abrir menú"}
+      aria-expanded={isMobileOpen}
+      className="fixed left-3 top-3 z-[60] flex h-10 w-10 items-center justify-center rounded-xl border border-[#1e1248]/10 bg-[#fbf9ff] text-[#1e1248] shadow-md dark:border-white/10 dark:bg-[#0f0a24] dark:text-white md:hidden"
+    >
+      {isMobileOpen ? <X size={20} /> : <Menu size={20} />}
+    </button>
+    {isMobileOpen && (
+      <div
+        className="fixed inset-0 z-40 bg-black/40 md:hidden"
+        onClick={() => setIsMobileOpen(false)}
+        aria-hidden="true"
+      />
+    )}
+    <aside className={`fixed inset-y-0 left-0 z-50 flex h-screen w-64 min-w-[256px] -translate-x-full flex-col md:static md:translate-x-0 ${isMobileOpen ? "translate-x-0" : ""} overflow-hidden border-r border-[#1e1248]/10 bg-[#fbf9ff] p-6 font-sans shadow-[4px_0_24px_rgba(30,18,72,0.05)] transition-[transform,colors] duration-300 dark:border-white/10 dark:bg-[#0f0a24] dark:shadow-[4px_0_28px_rgba(0,0,0,0.35)]`}>
       {/* BRANDING */}
       <div className="mb-8 mt-1 flex flex-col items-center justify-center px-2">
         <div className="relative flex w-full items-center gap-3 rounded-2xl border border-[#1e1248]/10 bg-white/70 p-3 shadow-sm shadow-[#1e1248]/5 dark:border-white/10 dark:bg-white/5">
@@ -277,5 +304,6 @@ export default function Sidebar() {
         </div>
       </div>
     </aside>
+    </>
   );
 }

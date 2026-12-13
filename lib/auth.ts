@@ -25,7 +25,7 @@ const GOOGLE_SCOPES = [
   "profile",
   "https://www.googleapis.com/auth/drive",
   "https://www.googleapis.com/auth/gmail.readonly",
-  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar",
 ].join(" ");
 
 async function refreshGoogleAccessToken(token: GoogleToken): Promise<GoogleToken> {
@@ -161,7 +161,7 @@ export const authOptions: NextAuthOptions = {
   },
 
   pages: {
-    signIn: "/login",
+    signIn: "/",
   },
 
   secret: process.env.NEXTAUTH_SECRET,
