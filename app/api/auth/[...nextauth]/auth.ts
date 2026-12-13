@@ -1,5 +1,6 @@
 import GoogleProvider from "next-auth/providers/google";
 import { NextAuthOptions } from "next-auth";
+import { isAllowedEmail } from "@/lib/allowlist";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -24,6 +25,10 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
+    // Solo entran las cuentas de ALLOWED_EMAILS.
+    async signIn({ user }) {
+      return isAllowedEmail(user?.email);
+    },
     async jwt({ token, account }) {
       if (account) {
         token.accessToken = account.access_token;

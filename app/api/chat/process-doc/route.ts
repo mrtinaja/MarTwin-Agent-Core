@@ -11,9 +11,14 @@ type ChatMessage = {
   content: string;
 };
 
-const openaiClient = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+// Se crea al usarlo: así el build no exige OPENAI_API_KEY.
+let openaiClientInstance: OpenAI | null = null;
+function getOpenAIClient(): OpenAI {
+  if (!openaiClientInstance) {
+    openaiClientInstance = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return openaiClientInstance;
+}
 
 function normalizeMessages(messages: unknown): ChatMessage[] {
   if (!Array.isArray(messages)) {
@@ -91,7 +96,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const response = await openaiClient.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
       stream: true,
       temperature: 0.1,
