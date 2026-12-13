@@ -2129,7 +2129,7 @@ Objetivo:
                 : "border-gray-100 focus-within:border-[#1e1248] focus-within:ring-4 focus-within:ring-[#1e1248]/5"
             }`}
           >
-            <div className="p-4 text-gray-300">
+            <div className="hidden p-4 text-gray-300 sm:block">
               <Activity
                 size={20}
                 className={isLoading ? "text-[#e50051] animate-pulse" : ""}
@@ -2149,15 +2149,16 @@ Objetivo:
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isLoading}
-              className="flex items-center gap-2 px-4 py-3 rounded-2xl text-xs uppercase bg-gray-100 text-[#1e1248] hover:bg-[#e50051] hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="Adjuntar archivo"
+              className="flex shrink-0 items-center gap-2 px-3 py-3 sm:px-4 rounded-2xl text-xs uppercase bg-gray-100 text-[#1e1248] hover:bg-[#e50051] hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ImageIcon size={16} />
-              Archivo
+              <span className="hidden sm:inline">Archivo</span>
             </button>
 
             <input
               ref={inputRef}
-              className="flex-1 min-w-0 bg-transparent px-4 py-4 text-sm text-[#1e1248] outline-none placeholder:text-gray-400 font-normal"
+              className="flex-1 min-w-0 bg-transparent px-3 py-4 sm:px-4 text-sm text-[#1e1248] outline-none placeholder:text-gray-400 font-normal"
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onPaste={handleFilePaste}
@@ -2183,7 +2184,8 @@ Objetivo:
             <button
               type="submit"
               disabled={isLoading || (!input.trim() && !uploadedFiles.length)}
-              className={`flex items-center gap-2 px-8 py-4 rounded-[2rem] font-normal text-xs uppercase tracking-widest transition-all ${
+              aria-label="Enviar"
+              className={`flex shrink-0 items-center gap-2 px-4 py-4 sm:px-8 rounded-[2rem] font-normal text-xs uppercase tracking-widest transition-all ${
                 isLoading || (!input.trim() && !uploadedFiles.length)
                   ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                   : "bg-[#1e1248] text-white hover:bg-[#e50051] shadow-lg shadow-[#1e1248]/20 hover:shadow-[#e50051]/20 active:scale-95"
@@ -2194,7 +2196,7 @@ Objetivo:
               ) : (
                 <>
                   <SendHorizontal size={16} />
-                  Enviar
+                  <span className="hidden sm:inline">Enviar</span>
                 </>
               )}
             </button>
