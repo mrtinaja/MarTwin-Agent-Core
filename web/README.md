@@ -1,6 +1,6 @@
 # MarTwin Web
 
-Interfaz Órbita con logo Enlace animado, claro/oscuro, Docs por categorías, tablero de tareas y chat con selección documental. Proyecto ficticio sin acceso a la documentación histórica del repositorio.
+Interfaz Órbita con paleta Carbono (grafito + cian), logo Enlace animado, claro/oscuro, Docs por categorías, tablero de tareas y chat con selección documental. Proyecto ficticio sin acceso a la documentación histórica del repositorio.
 
 ## Ejecutar
 

@@ -25,7 +25,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const [connections, setConnections] = useState<Connection[]>([]); const [provider, setProvider] = useState<'openai' | 'gemini'>('openai'); const [secret, setSecret] = useState(''); const [model, setModel] = useState(''); const [consent, setConsent] = useState(false);
   const [googleItems, setGoogleItems] = useState<{ id:string;title:string;detail:string }[]>([]); const [googleView, setGoogleView] = useState('');
   const chatEnd = useRef<HTMLDivElement>(null);
-  useEffect(() => { setDark(localStorage.getItem('martwin-theme') === 'dark'); setMotion(localStorage.getItem('martwin-motion') !== 'off'); }, []);
+  useEffect(() => { setDark(localStorage.getItem('martwin-theme') !== 'light'); setMotion(localStorage.getItem('martwin-motion') !== 'off'); }, []);
   useEffect(() => {
     if (status === 'loading') return;
     let cancelled = false; setReady(false); setDirty(false); setConnections([]); setMessages([]); setSecret(''); setConsent(false); setGoogleItems([]);
