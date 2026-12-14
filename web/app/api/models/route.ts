@@ -3,7 +3,7 @@ import { ownerId } from '../../../lib/auth';
 import { api, body, HttpError, sameOrigin } from '../../../lib/http';
 
 const schema = z.object({
-  provider: z.enum(['openai', 'gemini']),
+  provider: z.enum(['openai', 'gemini', 'anthropic']),
   secret: z.string().trim().min(15).max(500)
 });
 
@@ -20,6 +20,13 @@ export function POST(req: Request) {
     const parsed = schema.safeParse(await body(req, 2000));
     if (!parsed.success) throw new HttpError(400, 'Revisá proveedor y clave.');
     const { provider, secret } = parsed.data;
+
+    if (provider === 'anthropic') {
+      const response = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': secret, 'anthropic-version': '2023-06-01' }, cache: 'no-store', signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new HttpError(409, 'Claude rechazó la solicitud. Revisá la clave y los permisos de tu cuenta.');
+      const data = await response.json() as { data?: { id: string; display_name: string }[] };
+      return Response.json({ models: (data.data || []).map(m => ({ id: m.id, label: m.display_name || m.id })) }, { headers: { 'Cache-Control': 'no-store' } });
+    }
 
     if (provider === 'openai') {
       const response = await fetch('https://api.openai.com/v1/models', {

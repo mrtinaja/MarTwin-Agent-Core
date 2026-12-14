@@ -185,6 +185,12 @@ body:has(.app.dark) { background: #153c46; }
 .editor textarea { background: repeating-linear-gradient(to bottom, var(--surface-2) 0, var(--surface-2) 29px, var(--border-2) 29px, var(--border-2) 30px); line-height: 30px; }
 .person-card { border-top: 3px solid var(--accent-line); box-shadow: 3px 4px 0 var(--surface-2); }
 .set-card { border-style: solid; border-top: 3px solid var(--accent-line); }
+.openrouter-start { padding: 17px; border: 1px solid var(--accent-line); background: var(--surface-2); border-radius: 5px; margin: 18px 0; }
+.openrouter-start p { font-size: 12px; color: var(--muted); margin: 12px 0; }
+.openrouter-start small { display: block; font-size: 10px; color: var(--muted); margin-top: 12px; }
+.openrouter-start img, .ai-provider-logos img { filter: brightness(0) invert(.94); object-fit: contain; }
+.app:not(.dark) .openrouter-start img, .app:not(.dark) .ai-provider-logos img { filter: none; }
+.ai-provider-logos { display: flex; align-items: center; gap: 12px; font-size: 12px; margin: 20px 0 10px; }
 .app:not(.dark) .orbit-gmail { background: #fffdf7; }
 .app:not(.dark) .orbit-mail-item.unread { background: #fffdf7; }
 .orbita-grid > .card { animation: agenda-page-in .36s ease-out both; }
@@ -235,4 +241,22 @@ body:has(.app.dark) { background: #153c46; }
 @media (prefers-reduced-motion: reduce) {
   .orbit-calendar:hover, .orbit-next-step:hover .orb { transform: none; }
   .connection-dialog, .connection-dialog::backdrop { animation: none !important; }
+}
+.studio {margin:0 0 16px; color:var(--text)}
+.studio summary {cursor:pointer;width:fit-content;color:var(--accent-2);font-size:13px;padding:6px 0}
+.studio section {display:flex;align-items:center;flex-wrap:wrap;gap:18px;padding:20px;margin-top:8px;border-radius:16px;background:#f4f1ea;color:#153c46;box-shadow:0 5px 0 #0002;animation:orbit-month-turn .3s ease}
+.studio label,.studio button,.studio small {font-size:12px}
+.studio select,.studio button {display:block;background:white;color:#153c46;border:1px solid #153c4633;border-radius:8px;padding:9px;margin-top:5px}
+.swatches {display:flex;gap:6px;flex-wrap:wrap}
+.swatches button[aria-pressed=true]{outline:2px solid #207560}
+.swatches span {display:flex;margin-bottom:5px}
+.swatches i {width:12px;height:16px}
+.swatches input {display:block;width:52px;height:32px;padding:2px;cursor:pointer}
+.app[data-layout="1"] .orbit-gmail,.app[data-layout="3"] .orbit-next-step {order:-1}
+.app[data-layout="2"] .orbita-grid {grid-template-columns:minmax(0,1fr);max-width:780px;margin:auto}
+.app[data-layout="2"] .orbita-grid::after {display:none}
+.app :is(button,input,textarea,select,kbd,pre,code) {font-family:inherit}
+@media (prefers-reduced-motion:no-preference) and (hover:hover) {
+.app:not(.motion-off) .swatches button:hover {transform:perspective(350px) rotateX(9deg) translateY(-3px);transition:transform .2s}
+.app:not(.motion-off) .orbita-grid>.card {transition:background-color .3s,color .3s,transform .3s}
 }

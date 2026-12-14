@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SessionProvider, signIn, signOut, useSession } from 'next-auth/react';
+import { useAppearance } from './Appearance';
 import Logo from './Logo';
 import OrbitaDashboard from './OrbitaDashboard';
 import ConnectionGuide from './ConnectionGuide';
@@ -119,6 +120,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const [dark, setDark] = useState(true);
   const [connectionGuide, setConnectionGuide] = useState(false);
   const warnedViews = useRef(new Set<string>());
+  const appearance = useAppearance(session?.user?.email || "demo", dark);
   const [motion, setMotion] = useState(true);
   const [workspace, setWorkspace] = useState<Workspace>(cloneSeed);
   const [revision, setRevision] = useState(0);
@@ -134,7 +136,8 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const [googleError, setGoogleError] = useState('');
 
   const [connections, setConnections] = useState<Connection[]>([]);
-  const [provider, setProvider] = useState<'openai' | 'gemini'>('gemini');
+  const [provider, setProvider] = useState<'openai' | 'gemini' | 'anthropic'>('gemini');
+  const [activeProvider, setActiveProvider] = useState('openrouter');
   const [secret, setSecret] = useState('');
   const [model, setModel] = useState('');
   const [modelList, setModelList] = useState<{ id: string; label: string }[]>([]);
@@ -161,6 +164,13 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   useEffect(() => {
     setDark(localStorage.getItem('martwin-theme') !== 'light');
     setMotion(localStorage.getItem('martwin-motion') !== 'off');
+    setActiveProvider(localStorage.getItem('martwin-active-ai') || 'openrouter');
+    const result = new URLSearchParams(window.location.search).get('openrouter');
+    if (result) {
+      setNotice(result === 'connected' ? 'OpenRouter conectado. Usaremos únicamente modelos gratuitos.' : 'No se completó la autorización de OpenRouter. Podés volver a intentarlo.');
+      if (result === 'connected') { setActiveProvider('openrouter'); localStorage.setItem('martwin-active-ai', 'openrouter'); }
+      window.history.replaceState(null, '', window.location.pathname + '#ajustes');
+    }
   }, []);
 
   useEffect(() => {
@@ -188,8 +198,8 @@ function App({ authConfigured }: { authConfigured: boolean }) {
         .then(([data, saved]) => {
           if (cancelled) return;
           setWorkspace(data.workspace); setRevision(data.revision); setConnections(saved); setReady(true);
-          const ai = saved.find(c => c.provider === 'gemini') || saved.find(c => c.provider === 'openai');
-          if (ai) setProvider(ai.provider as 'openai' | 'gemini');
+          const ai = saved.find(c => c.provider === 'gemini') || saved.find(c => c.provider === 'openai') || saved.find(c => c.provider === 'anthropic');
+          if (ai) setProvider(ai.provider as 'openai' | 'gemini' | 'anthropic');
           loadGoogle(saved.some(c => c.provider === 'google'));
         })
         .catch(e => { if (!cancelled) { setNotice(e instanceof Error ? e.message : 'No pudimos cargar tu espacio.'); setReady(true); } });
@@ -263,7 +273,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
     return map;
   }, new Map<string, { email: string; name: string; count: number; next: string }>()).values());
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; });
-  const aiConnection = connections.find(c => c.provider === 'gemini') || connections.find(c => c.provider === 'openai');
+  const aiConnection = connections.find(c => c.provider === activeProvider) || connections.find(c => c.provider === 'openrouter') || connections.find(c => c.provider === 'gemini') || connections.find(c => c.provider === 'openai') || connections.find(c => c.provider === 'anthropic');
   const googleConnected = connections.some(c => c.provider === 'google');
   const googleReady = privateMode && googleStatus.calendar === true && googleStatus.gmail === true;
   const needsConnection = view === 'inicio' ? !googleReady || !aiConnection
@@ -348,7 +358,12 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   async function saveAi() {
     await request('/api/connections', { method: 'POST', body: JSON.stringify({ provider, secret, model }) });
     const saved = await request<Connection[]>('/api/connections');
-    setConnections(saved); setSecret(''); setNotice('Asistente conectado.');
+    setConnections(saved); setSecret(''); setActiveProvider(provider); localStorage.setItem('martwin-active-ai', provider); setNotice('Asistente conectado.');
+  }
+  async function connectOpenRouter() {
+    if (!privateMode) { setNotice('Ingresá con Google para guardar la conexión personal de OpenRouter.'); return; }
+    const data = await request<{ url: string }>('/api/openrouter', { method: 'POST', body: '{}' });
+    window.location.assign(data.url);
   }
   async function sendMail() {
     if (!compose) return;
@@ -386,7 +401,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   };
 
   return (
-    <div className={`app ${dark ? 'dark' : ''} ${motion ? '' : 'motion-off'}`}>
+    <div style={appearance.style} data-layout={appearance.layout} className={`app ${dark ? 'dark' : ''} ${motion ? '' : 'motion-off'}`}>
       <div className="app-shell sidebar-collapsed">
         <aside className="side">
           <a href="/" className="brand-link" aria-label="MarTwin inicio"><Logo /></a>
@@ -419,7 +434,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
               Buscar o pedirle algo al asistente <kbd>⌘K</kbd>
             </button>
             <div className="topline-actions">
-              <button className="icon-btn" onClick={() => { setDark(!dark); localStorage.setItem('martwin-theme', dark ? 'light' : 'dark'); }} title={dark ? 'Usar modo claro' : 'Usar modo oscuro'} aria-label={dark ? 'Usar modo claro' : 'Usar modo oscuro'}>{dark ? '☀' : '☾'}</button>
+              <button className="icon-btn" onClick={() => { appearance.clearPalette(); setDark(!dark); localStorage.setItem('martwin-theme', dark ? 'light' : 'dark'); }} title={dark ? 'Usar modo claro' : 'Usar modo oscuro'} aria-label={dark ? 'Usar modo claro' : 'Usar modo oscuro'}>{dark ? '☀' : '☾'}</button>
               <button className="icon-btn" onClick={openAssistant} title="Abrir asistente" aria-label="Abrir asistente">✦</button>
             </div>
           </header>
@@ -437,6 +452,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
           <main className="content" key={view}>
             {!ready ? <div className="loading"><span className="live-dot" />Abriendo tu espacio…</div> : <>
+              {(view === "inicio" || view === "ajustes") && appearance.editor}
               <div className="page-head">
                 <div>{view === 'inicio' && <span className="orbit-eyebrow">TU DÍA · A TU RITMO</span>}<h1>{title[view]}</h1><p>{view === 'inicio' ? 'Tu agenda, tus conversaciones y algo de espacio para pensar.' : subtitle[view]}</p></div>
                 {view === 'inicio' && <button className="btn" onClick={() => setConnectionGuide(true)}>Mi espacio ↗</button>}
@@ -646,8 +662,12 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
                 <section className="card set-card">
                   <h2>Asistente</h2>
-                  <p>Usá tu propia clave. Se cifra en el servidor y no vuelve a mostrarse.</p>
-                  <label className="field"><span>Proveedor</span><select value={provider} disabled={!privateMode} onChange={e => { setProvider(e.target.value as 'openai' | 'gemini'); setSecret(''); setModel(''); setModelList([]); }}><option value="gemini">Google Gemini (nivel gratis)</option><option value="openai">OpenAI</option></select></label>
+                  <p>Empezá con modelos gratuitos, sin copiar claves.</p>
+                  <div className="openrouter-start"><span className="provider-title"><img src="/brands/openrouter.svg" width="25" height="25" alt="OpenRouter" />IA gratuita con OpenRouter</span><p>Autorizás tu cuenta personal. MarTwin elige un modelo gratuito disponible; nunca pasa a uno pago.</p><button className="btn primary" disabled={!privateMode || busy} onClick={() => run(connectOpenRouter)}>{connections.some(c => c.provider === 'openrouter') ? 'Volver a conectar OpenRouter' : 'Empezar con IA gratuita'}</button><small>{privateMode ? 'Requiere cuenta de OpenRouter. El cupo y la disponibilidad dependen del servicio.' : 'Primero ingresá con Google para guardar tu conexión.'}</small></div>
+                  {aiConnection && <label className="field"><span>Asistente activo</span><select value={aiConnection.provider} onChange={e => { setActiveProvider(e.target.value); localStorage.setItem('martwin-active-ai', e.target.value); }}>{connections.filter(c => ['openai', 'gemini', 'anthropic', 'openrouter'].includes(c.provider)).map(c => <option key={c.provider} value={c.provider}>{({openai:'OpenAI',gemini:'Gemini',anthropic:'Claude',openrouter:'OpenRouter · modelos gratuitos'} as Record<string,string>)[c.provider]}</option>)}</select></label>}
+                  <div className="ai-provider-logos" aria-label="Otros proveedores disponibles"><img src="/brands/openai.svg" width="22" height="22" alt="OpenAI" /><img src="/brands/anthropic.svg" width="22" height="22" alt="Claude" /><img src="/brands/gemini.svg" width="22" height="22" alt="Gemini" /><span>O conectá tu propia API</span></div>
+                  <p className="hint">El uso directo de estas APIs puede requerir saldo y se factura por separado de sus suscripciones de chat.</p>
+                  <label className="field"><span>Proveedor</span><select value={provider} disabled={!privateMode} onChange={e => { setProvider(e.target.value as 'openai' | 'gemini' | 'anthropic'); setSecret(''); setModel(''); setModelList([]); }}><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Claude (Anthropic)</option></select></label>
                   <label className="field"><span>Clave API</span><input type="password" autoComplete="new-password" maxLength={500} value={secret} disabled={!privateMode} onChange={e => setSecret(e.target.value)} placeholder={privateMode ? 'Pegá tu clave' : 'Ingresá para conectar'} /></label>
                   <label className="field"><span>Modelo</span><input maxLength={100} value={model} disabled={!privateMode} onChange={e => setModel(e.target.value)} placeholder={privateMode ? 'Cargá la lista o escribí el ID' : '—'} list="model-options" /><datalist id="model-options">{modelList.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</datalist></label>
                   <div className="row-flex">
@@ -657,7 +677,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
                   </div>
                   <div className="row-flex" style={{ marginTop: 10 }}>
                     <label className="btn ghost file-label">Importar .env<input type="file" accept=".env,.txt" disabled={!privateMode} onChange={e => { importEnv(e.target.files?.[0]); e.target.value = ''; }} /></label>
-                    <a className="link" href={provider === 'openai' ? 'https://platform.openai.com/api-keys' : 'https://aistudio.google.com/api-keys'} target="_blank" rel="noreferrer">{provider === 'openai' ? 'Obtener clave de OpenAI ↗' : 'Obtener clave de Gemini ↗'}</a>
+                    <a className="link" href={provider === 'openai' ? 'https://platform.openai.com/api-keys' : provider === 'anthropic' ? 'https://platform.claude.com/settings/keys' : 'https://aistudio.google.com/api-keys'} target="_blank" rel="noreferrer">Obtener clave del proveedor ↗</a>
                   </div>
                 </section>
 
@@ -689,7 +709,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
       <aside className={`assistant ${assistant ? 'on' : ''}`} role="dialog" aria-label="Asistente" aria-hidden={!assistant}>
         <div className="assistant-head">
           <div className="orb small"><i /></div>
-          <div><b>Asistente</b><small>{aiConnection ? `${aiConnection.provider === 'gemini' ? 'Gemini' : 'OpenAI'} · ${aiConnection.model}` : 'Sin modelo conectado'}</small></div>
+          <div><b>Asistente</b><small>{aiConnection ? `${({gemini:'Gemini',openai:'OpenAI',anthropic:'Claude',openrouter:'OpenRouter'} as Record<string,string>)[aiConnection.provider]} · ${aiConnection.model}` : 'Sin modelo conectado'}</small></div>
           <button className="icon-btn" onClick={() => setAssistant(false)} aria-label="Cerrar asistente">×</button>
         </div>
         <div className="chat">
@@ -710,7 +730,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
             {!workspace.documents.length && <p className="muted">No hay documentos.</p>}
           </div>}
           <textarea value={question} onChange={e => setQuestion(e.target.value)} placeholder="Escribí o pedí algo…" aria-label="Tu consulta" maxLength={4000} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); send(); } }} />
-          {privateMode && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>Autorizo enviar la consulta y los documentos elegidos a mi proveedor de IA.</span></label>}
+          {privateMode && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>{aiConnection?.provider === 'openrouter' ? 'Autorizo enviar la consulta y los documentos elegidos a OpenRouter y al proveedor del modelo gratuito que seleccione.' : 'Autorizo enviar la consulta y los documentos elegidos a mi proveedor de IA.'}</span></label>}
           <div className="assistant-actions">
             <span className="hint">{privateMode ? 'Máximo 20 consultas por día.' : 'Demo sin IA.'}</span>
             <button className="btn primary sm" disabled={!question.trim() || busy || (privateMode && !consent)} onClick={() => run(send)}>Enviar</button>

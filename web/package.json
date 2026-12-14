@@ -10,7 +10,7 @@
     "build": "next build --webpack",
     "start": "next start --hostname 0.0.0.0",
     "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types tests/security.test.ts"
+    "test": "node --experimental-strip-types --test tests/security.test.ts tests/openrouter.test.ts"
   },
   "dependencies": {
     "next": "16.5.1",
