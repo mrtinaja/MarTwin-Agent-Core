@@ -1,12 +1,13 @@
 import { type NextAuthOptions, getServerSession } from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
 import { getConnection, saveConnection } from './db';
+import { GOOGLE_SCOPES } from './scopes';
 
 export const authConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.NEXTAUTH_SECRET && process.env.DATABASE_URL && process.env.CREDENTIAL_ENCRYPTION_KEY);
 export const authOptions: NextAuthOptions = {
   providers: authConfigured ? [GoogleProvider({
     clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    authorization: { params: { scope: 'openid email profile', access_type: 'offline', prompt: 'consent' } }
+    authorization: { params: { scope: GOOGLE_SCOPES, access_type: 'offline', prompt: 'consent' } }
   })] : [],
   session: { strategy: 'jwt', maxAge: 7 * 24 * 3600 },
   secret: process.env.NEXTAUTH_SECRET,
