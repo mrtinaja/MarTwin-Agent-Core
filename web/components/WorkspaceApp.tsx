@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SessionProvider, signIn, signOut, useSession } from 'next-auth/react';
 import Logo from './Logo';
+import OrbitaDashboard from './OrbitaDashboard';
+import ConnectionGuide from './ConnectionGuide';
 import { demoReply, sections, seed, workspaceSchema, type Workspace } from '../lib/domain';
 import { GOOGLE_SCOPES } from '../lib/scopes';
 
@@ -114,7 +116,9 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
   const [view, setView] = useState<View>('inicio');
   const [expandedNav, setExpandedNav] = useState<View | 'nuevo' | null>(null);
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(true);
+  const [connectionGuide, setConnectionGuide] = useState(false);
+  const warnedViews = useRef(new Set<string>());
   const [motion, setMotion] = useState(true);
   const [workspace, setWorkspace] = useState<Workspace>(cloneSeed);
   const [revision, setRevision] = useState(0);
@@ -155,7 +159,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const chatEnd = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setDark(localStorage.getItem('martwin-theme') === 'dark');
+    setDark(localStorage.getItem('martwin-theme') !== 'light');
     setMotion(localStorage.getItem('martwin-motion') !== 'off');
   }, []);
 
@@ -208,7 +212,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
     }
   }, [workspace, ready, privateMode]);
 
-  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [messages, assistant]);
+  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: motion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto', block: 'nearest' }); }, [messages, assistant, motion]);
 
   async function loadGoogle(hasConnection = true) {
     if (!hasConnection) { setGoogleStatus({ drive: false, calendar: false, gmail: false }); return; }
@@ -216,7 +220,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
       const data = await request<{ items: T[] }>(`/api/google?type=${type}${days ? `&days=${days}` : ''}`);
       return data.items;
     };
-    const [d, c, g] = await Promise.allSettled([load<DriveItem>('drive'), load<EventItem>('calendar', 14), load<MailItem>('gmail')]);
+    const [d, c, g] = await Promise.allSettled([load<DriveItem>('drive'), load<EventItem>('calendar', 60), load<MailItem>('gmail')]);
     setDrive(d.status === 'fulfilled' ? d.value : []);
     setEvents(c.status === 'fulfilled' ? c.value : []);
     setMail(g.status === 'fulfilled' ? g.value : []);
@@ -261,6 +265,26 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; });
   const aiConnection = connections.find(c => c.provider === 'gemini') || connections.find(c => c.provider === 'openai');
   const googleConnected = connections.some(c => c.provider === 'google');
+  const googleReady = privateMode && googleStatus.calendar === true && googleStatus.gmail === true;
+  const needsConnection = view === 'inicio' ? !googleReady || !aiConnection
+    : view === 'agenda' || view === 'equipo' ? !privateMode || googleStatus.calendar === false
+    : view === 'bandeja' ? !privateMode || googleStatus.gmail === false
+    : view === 'archivos' ? !privateMode || googleStatus.drive === false : false;
+
+  useEffect(() => {
+    if (!ready || authPending || !needsConnection || view === 'ajustes') return;
+    if (privateMode && Object.values(googleStatus).some(value => value === null)) return;
+    const key = `martwin-connections-${session?.user?.email || 'demo'}-${view}`;
+    if (warnedViews.current.has(key)) return;
+    warnedViews.current.add(key);
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, 'shown'); } catch { /* keep the in-memory dismissal */ }
+    setConnectionGuide(true);
+  }, [view, ready, authPending, needsConnection, privateMode, googleStatus, session?.user?.email]);
+
+  function openAssistant() {
+    if (!aiConnection) { setConnectionGuide(true); return; }
+    setAssistant(true);
+  }
 
   function addDocument() {
     const id = crypto.randomUUID();
@@ -370,7 +394,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16m4-12 4 4-4 4" /></svg>
             <span className="nav-label">Contraer menú</span>
           </button>
-          <button className={`new-button ${expandedNav === 'nuevo' ? 'nav-expanded' : ''}`} aria-label="Nuevo" title="Nuevo" onClick={() => { setExpandedNav('nuevo'); setAssistant(true); setQuestion(''); }}><span aria-hidden="true">＋</span><span className="nav-label">Nuevo</span></button>
+          <button className={`new-button ${expandedNav === 'nuevo' ? 'nav-expanded' : ''}`} aria-label="Nuevo" title="Nuevo" onClick={() => { setExpandedNav('nuevo'); openAssistant(); setQuestion(''); }}><span aria-hidden="true">＋</span><span className="nav-label">Nuevo</span></button>
           <nav id="workspace-navigation" className="side-nav" aria-label="Navegación principal">
             {([['inicio', 'Inicio'], ['agenda', 'Agenda'], ['bandeja', 'Bandeja'], ['archivos', 'Archivos'], ['equipo', 'Equipo']] as [View, string][]).map(([key, label]) => (
               <button key={key} className={`${view === key ? 'on' : ''} ${expandedNav === key ? 'nav-expanded' : ''}`} aria-label={label} title={label} aria-current={view === key ? 'page' : undefined} onClick={() => { setView(key); setExpandedNav(key); }}>
@@ -390,13 +414,13 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
         <div className="main">
           <header className="topline">
-            <button className="omni" onClick={() => setAssistant(true)}>
+            <button className="omni" onClick={openAssistant}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               Buscar o pedirle algo al asistente <kbd>⌘K</kbd>
             </button>
             <div className="topline-actions">
               <button className="icon-btn" onClick={() => { setDark(!dark); localStorage.setItem('martwin-theme', dark ? 'light' : 'dark'); }} title={dark ? 'Usar modo claro' : 'Usar modo oscuro'} aria-label={dark ? 'Usar modo claro' : 'Usar modo oscuro'}>{dark ? '☀' : '☾'}</button>
-              <button className="icon-btn" onClick={() => setAssistant(true)} title="Abrir asistente" aria-label="Abrir asistente">✦</button>
+              <button className="icon-btn" onClick={openAssistant} title="Abrir asistente" aria-label="Abrir asistente">✦</button>
             </div>
           </header>
 
@@ -414,97 +438,28 @@ function App({ authConfigured }: { authConfigured: boolean }) {
           <main className="content" key={view}>
             {!ready ? <div className="loading"><span className="live-dot" />Abriendo tu espacio…</div> : <>
               <div className="page-head">
-                <div><h1>{title[view]}</h1><p>{subtitle[view]}</p></div>
-                {view === 'inicio' && (
-                  <div className="kpis">
-                    <div className="kpi"><b>{todayEvents.length}</b><span>Reuniones</span></div>
-                    <div className="kpi"><b>{unread}</b><span>Sin leer</span></div>
-                    <div className="kpi hot"><b>{pending.length}</b><span>Pendientes</span></div>
-                    <div className="kpi"><b>{drive.length}</b><span>Archivos</span></div>
-                  </div>
-                )}
+                <div>{view === 'inicio' && <span className="orbit-eyebrow">TU DÍA · A TU RITMO</span>}<h1>{title[view]}</h1><p>{view === 'inicio' ? 'Tu agenda, tus conversaciones y algo de espacio para pensar.' : subtitle[view]}</p></div>
+                {view === 'inicio' && <button className="btn" onClick={() => setConnectionGuide(true)}>Mi espacio ↗</button>}
                 {view === 'archivos' && dirty && <button className="btn primary" disabled={busy} onClick={() => run(save)}>Guardar documentos</button>}
                 {view === 'agenda' && <button className="btn primary" onClick={() => setEventForm({ title: '', date: day, time: '09:00', duration: '30', attendees: '' })}>＋ Nueva reunión</button>}
                 {view === 'bandeja' && <button className="btn primary" onClick={() => setCompose({ to: '', subject: '', text: '' })}>＋ Redactar</button>}
               </div>
 
               {googleError && privateMode && <div className="inline-warn">{googleError} <button onClick={() => setView('ajustes')}>Revisar conexión →</button></div>}
+              {needsConnection && <div className="orbit-connect-strip"><span className="live-dot" /><span>{privateMode ? 'Completá tus conexiones para traer tu día a este espacio.' : 'Datos de ejemplo · conectá Gmail y tu IA para empezar.'}</span><button onClick={() => setConnectionGuide(true)}>Conectar →</button></div>}
 
               {/* ---------------- INICIO ---------------- */}
-              {view === 'inicio' && <div className="bento">
-                <section className="card assistant-strip">
-                  <div className="orb" aria-hidden="true"><i /></div>
-                  <p><b>{todayEvents.length ? 'Resumen de tu día.' : 'Empecemos por conectar tu día.'}</b>{' '}
-                    {todayEvents.length
-                      ? `Tenés ${todayEvents.length} reuniones; la próxima es «${nextEvent.title}» a las ${fmtTime(nextEvent.start)}. ${unread ? `Hay ${unread} correos sin leer.` : 'No hay correos sin leer.'} ${pending.length ? `Quedan ${pending.length} pendientes.` : 'No quedan pendientes.'}`
-                      : 'Conectá Google en Ajustes para traer tu agenda, tus correos y tus archivos. Mientras tanto podés usar los documentos y el asistente.'}</p>
-                  <div className="chips">
-                    <button className="chip" onClick={() => { setAssistant(true); setQuestion('Resumime el día y decime qué es lo más urgente.'); }}>Resumir mi día</button>
-                    <button className="chip" onClick={() => setView('bandeja')}>Ver correo</button>
-                    <button className="chip" onClick={() => setView('agenda')}>Abrir agenda</button>
-                  </div>
-                </section>
-
-                <section className="card agenda-card">
-                  <div className="card-head"><h2>Tu agenda</h2><button className="link" onClick={() => setView('agenda')}>Ver semana ↗</button></div>
-                  <div className="day-line"><b>Hoy</b><span>· {todayEvents.length} bloques</span>{googleStatus.calendar && <span className="pill ac push">Calendario</span>}</div>
-                  {todayEvents.length ? todayEvents.slice(0, 5).map(e => (
-                    <div className="slot" key={e.id}><time>{fmtTime(e.start)}</time><div className={`event ${e.join ? '' : 'warm'}`}><b>{e.title}</b><small>{[e.location, `${Math.round((new Date(e.end).getTime() - new Date(e.start).getTime()) / 60000)} min`, e.join ? 'Meet' : ''].filter(Boolean).join(' · ') || 'Sin detalles'}</small>{e.attendees.length > 0 && <span className="attendees"><i>{initials(e.attendees[0].name)}</i>{e.attendees[0].name}{e.attendees.length > 1 ? ` · +${e.attendees.length - 1}` : ''}</span>}</div></div>
-                  )) : <EmptyMini text={googleStatus.calendar === false ? 'Conectá Google para ver tu agenda.' : 'No hay reuniones para hoy.'} action={googleStatus.calendar === false ? 'Conectar' : undefined} onAction={() => setView('ajustes')} />}
-                  {todayEvents.length > 0 && <div className="card-foot">{todayGap
-                    ? <><span className="pill ac">{fmtDuration(todayGap.to - todayGap.from)} libres</span>{fmtClock(todayGap.from)}–{fmtClock(todayGap.to)} · ¿lo reservo para concentración?</>
-                    : <><span className="pill wa">Día completo</span>El asistente puede mover algo si necesitás un hueco.</>}</div>}
-                </section>
-
-                <section className="card">
-                  <div className="card-head"><h2>Bandeja</h2>{unread > 0 && <span className="pill wa">{unread} sin leer</span>}<button className="link" onClick={() => setView('bandeja')}>Abrir ↗</button></div>
-                  {mail.length ? mail.slice(0, 4).map(m => (
-                    <button className="list-row" key={m.id} onClick={() => { setSelectedMail(m.id); setView('bandeja'); }}>
-                      <span className="row-ava">{initials(m.fromName)}</span>
-                      <span className="row-text"><b>{m.fromName}</b><small>{m.subject}</small></span>
-                      <span className="row-when">{fmtRelative(m.date)}</span>
-                      {m.unread && <span className="unread-dot" />}
-                    </button>
-                  )) : <EmptyMini text={googleStatus.gmail === false ? 'Conectá Google para ver tu correo.' : 'No hay correos recientes.'} />}
-                </section>
-
-                <section className="card">
-                  <div className="card-head"><h2>Archivos recientes</h2><button className="link" onClick={() => { setFileTab('drive'); setView('archivos'); }}>Drive ↗</button></div>
-                  {drive.length ? <div className="tiles">{drive.slice(0, 4).map(f => (
-                    <a className="tile" key={f.id} href={f.link || undefined} target="_blank" rel="noreferrer">
-                      <span className="tile-top"><span className={`ext ${extClass(fileExt(f))}`}>{fileExt(f)}</span><span className="tile-arrow">↗</span></span>
-                      <b>{f.title}</b><small>{fmtRelative(f.modified) || 'sin fecha'}{f.owner ? ` · ${f.owner}` : ''}</small>
-                    </a>
-                  ))}</div> : <EmptyMini text={googleStatus.drive === false ? 'Conectá Google para ver tus archivos.' : 'Todavía no hay archivos.'} />}
-                </section>
-
-                <section className="card">
-                  <div className="card-head"><h2>Pendientes</h2><button className="link" onClick={async () => { const value = window.prompt('Nuevo pendiente'); if (value) await addTask(value); }}>+ Nueva</button></div>
-                  {workspace.tasks.length ? workspace.tasks.slice(0, 4).map(t => (
-                    <label className={`task-row ${t.status === 'Hecho' ? 'done' : ''}`} key={t.id}>
-                      <input type="checkbox" checked={t.status === 'Hecho'} onChange={() => toggleTask(t.id)} /><span>{t.title}</span>
-                      {t.status !== 'Hecho' && <span className="due">{t.status === 'En curso' ? 'En curso' : 'Pendiente'}</span>}
-                    </label>
-                  )) : <EmptyMini text="No hay pendientes." />}
-                </section>
-
-                <section className="card">
-                  <div className="card-head"><h2>Equipo</h2><button className="link" onClick={() => setView('equipo')}>Ver todos ↗</button></div>
-                  {people.length ? people.slice(0, 3).map(p => (
-                    <div className="person-row" key={p.email}><span className="row-ava ac">{initials(p.name)}</span><span><b>{p.name}</b><small>{p.email}</small></span><span className="person-meta">{p.count} reunión{p.count === 1 ? '' : 'es'}</span></div>
-                  )) : <EmptyMini text="Cuando invites gente a tus reuniones, aparecen acá." />}
-                </section>
-
-                <section className="card feed-card">
-                  <div className="card-head"><h2>Actividad</h2></div>
-                  <div className="feed">
-                    {mail[0] && <div><i /><span>Nuevo correo de <b>{mail[0].fromName}</b><small>{fmtRelative(mail[0].date)} · Bandeja</small></span></div>}
-                    {drive[0] && <div><i className="vi" /><span>Se modificó <b>{drive[0].title}</b><small>{fmtRelative(drive[0].modified)} · Drive</small></span></div>}
-                    {events[0] && <div><i className="wa" /><span>Próxima reunión: <b>{events[0].title}</b><small>{fmtRelative(events[0].start)} · Agenda</small></span></div>}
-                    {!mail[0] && !drive[0] && !events[0] && <p className="muted">Sin actividad para mostrar todavía.</p>}
-                  </div>
-                </section>
-              </div>}
+              {view === 'inicio' && <OrbitaDashboard
+                events={events} mail={mail} people={people} tasks={workspace.tasks}
+                privateMode={privateMode} calendarConnected={privateMode && googleStatus.calendar === true}
+                gmailConnected={privateMode && googleStatus.gmail === true} aiConnected={Boolean(aiConnection)}
+                provider={aiConnection?.provider} model={aiConnection?.model}
+                onAgenda={date => { setDay(date); setView('agenda'); }}
+                onMail={id => { setSelectedMail(id); setView('bandeja'); }}
+                onTeam={() => setView('equipo')} onConnect={() => setConnectionGuide(true)}
+                onAssistant={prompt => { setQuestion(prompt); openAssistant(); }}
+                onToggleTask={id => { void toggleTask(id); }}
+              />}
 
               {/* ---------------- AGENDA ---------------- */}
               {view === 'agenda' && <>
@@ -702,7 +657,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
                   </div>
                   <div className="row-flex" style={{ marginTop: 10 }}>
                     <label className="btn ghost file-label">Importar .env<input type="file" accept=".env,.txt" disabled={!privateMode} onChange={e => { importEnv(e.target.files?.[0]); e.target.value = ''; }} /></label>
-                    <a className="link" href="https://aistudio.google.com/api-keys" target="_blank" rel="noreferrer">Obtener clave gratis ↗</a>
+                    <a className="link" href={provider === 'openai' ? 'https://platform.openai.com/api-keys' : 'https://aistudio.google.com/api-keys'} target="_blank" rel="noreferrer">{provider === 'openai' ? 'Obtener clave de OpenAI ↗' : 'Obtener clave de Gemini ↗'}</a>
                   </div>
                 </section>
 
@@ -724,6 +679,11 @@ function App({ authConfigured }: { authConfigured: boolean }) {
           </main>
         </div>
       </div>
+
+      <ConnectionGuide open={connectionGuide} googleConnected={googleReady} aiConnected={Boolean(aiConnection)}
+        authConfigured={authConfigured} privateMode={privateMode} onClose={() => setConnectionGuide(false)}
+        onGoogle={() => { if (!googleReady) signIn('google', { callbackUrl: '/#ajustes' }, { scope: GOOGLE_SCOPES }); else { setConnectionGuide(false); setView('ajustes'); } }}
+        onAi={() => { setConnectionGuide(false); setView('ajustes'); }} />
 
       <div className={`scrim ${assistant ? 'on' : ''}`} onClick={() => setAssistant(false)} />
       <aside className={`assistant ${assistant ? 'on' : ''}`} role="dialog" aria-label="Asistente" aria-hidden={!assistant}>
