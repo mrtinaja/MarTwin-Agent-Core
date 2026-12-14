@@ -1,4 +1,11 @@
 import 'server-only';
+import { isDeepStrictEqual } from 'node:util';
+function privateWorkspace(data: Workspace): Workspace {
+  return {
+    documents: data.documents.filter(d => !seed.documents.some(example => isDeepStrictEqual(example,d))),
+    tasks: data.tasks.filter(t => !seed.tasks.some(example => isDeepStrictEqual(example,t)))
+  };
+}
 import { Pool } from 'pg';
 import { seed, type Workspace } from './domain';
 import { encrypt, decrypt } from './crypto';
@@ -14,9 +21,9 @@ async function ready() {
 }
 export async function loadWorkspace(owner: string) {
   await ready();
-  await db().query('INSERT INTO martwin_workspaces(owner,data) VALUES($1,$2) ON CONFLICT DO NOTHING', [owner, JSON.stringify(seed)]);
+  await db().query('INSERT INTO martwin_workspaces(owner,data) VALUES($1,$2) ON CONFLICT DO NOTHING', [owner, JSON.stringify({documents:[],tasks:[]})]);
   const { rows } = await db().query('SELECT data,revision FROM martwin_workspaces WHERE owner=$1', [owner]);
-  return { workspace: rows[0].data as Workspace, revision: rows[0].revision as number };
+  return { workspace: privateWorkspace(rows[0].data), revision: rows[0].revision as number };
 }
 export async function saveWorkspace(owner: string, workspace: Workspace, revision: number) {
   await ready();

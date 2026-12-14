@@ -95,7 +95,7 @@ function freeGap(events: EventItem[]) {
 }
 
 async function request<T = unknown>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers } });
+  const response = await fetch(url, { cache: "no-store", ...init, headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers } });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error((data as { error?: string }).error || 'No se pudo completar la acción.');
   return data as T;
@@ -107,9 +107,23 @@ function download(name: string, content: string, type = 'text/plain;charset=utf-
 }
 
 export default function WorkspaceApp(props: { authConfigured: boolean }) {
-  return <SessionProvider><App {...props} /></SessionProvider>;
+  return <SessionProvider><AccountGate {...props} /></SessionProvider>;
 }
 
+function AccountGate({authConfigured}:{authConfigured:boolean}) {
+  const {data,status}=useSession();
+  const [demo,showDemo]=useState(false);
+  if(status==='authenticated') return <App key={data.user?.email} authConfigured={authConfigured}/>;
+  if(demo) return <App key="demo" authConfigured={authConfigured}/>;
+  return <main className="app dark welcome"><section>
+    <Logo/>
+    <h1>Tu día en MarTwin</h1>
+    {status==='loading' ? <p>Comprobando tu cuenta…</p> : <>
+    <p>Elegí la cuenta de Google que querés usar para ver tu correo, calendario y archivos.</p>
+    <button className="btn primary" disabled={!authConfigured} onClick={()=>signIn('google',{callbackUrl:'/'})}>{authConfigured?'Ingresar con Google':'Google no disponible'}</button>
+    <button className="link" onClick={()=>showDemo(true)}>Explorar la demo con datos ficticios</button></>}
+  </section></main>
+}
 function App({ authConfigured }: { authConfigured: boolean }) {
   const { data: session, status } = useSession();
   const privateMode = status === 'authenticated';
@@ -122,7 +136,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const warnedViews = useRef(new Set<string>());
   const appearance = useAppearance(session?.user?.email || "demo", dark);
   const [motion, setMotion] = useState(true);
-  const [workspace, setWorkspace] = useState<Workspace>(cloneSeed);
+  const [workspace, setWorkspace] = useState<Workspace>({documents:[], tasks:[]});
   const [revision, setRevision] = useState(0);
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -235,8 +249,8 @@ function App({ authConfigured }: { authConfigured: boolean }) {
     setEvents(c.status === 'fulfilled' ? c.value : []);
     setMail(g.status === 'fulfilled' ? g.value : []);
     setGoogleStatus({ drive: d.status === 'fulfilled', calendar: c.status === 'fulfilled', gmail: g.status === 'fulfilled' });
-    const failed = [d, c, g].find(x => x.status === 'rejected') as PromiseRejectedResult | undefined;
-    setGoogleError(failed ? String(failed.reason?.message || '') : '');
+    const errors = [d,c,g].flatMap((r,i)=>r.status==='rejected' ? [['Drive','Calendar','Gmail'][i]+' · '+r.reason.message] : []);
+    setGoogleError(errors.join(' · '));
   }
 
   const change = (next: Workspace) => { setWorkspace(next); setDirty(true); };
@@ -282,9 +296,9 @@ function App({ authConfigured }: { authConfigured: boolean }) {
     : view === 'archivos' ? !privateMode || googleStatus.drive === false : false;
 
   useEffect(() => {
-    if (!ready || authPending || !needsConnection || view === 'ajustes') return;
-    if (privateMode && Object.values(googleStatus).some(value => value === null)) return;
-    const key = `martwin-connections-${session?.user?.email || 'demo'}-${view}`;
+    if (privateMode || !ready || authPending || !needsConnection || view === 'ajustes') return;
+
+    const key = `martwin-connections-demo-${view}`;
     if (warnedViews.current.has(key)) return;
     warnedViews.current.add(key);
     try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, 'shown'); } catch { /* keep the in-memory dismissal */ }
@@ -452,9 +466,12 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
           <main className="content" key={view}>
             {!ready ? <div className="loading"><span className="live-dot" />Abriendo tu espacio…</div> : <>
+              {privateMode && <div className="accountbar"><span>{session?.user?.email}</span>
+                <button onClick={()=>signIn('google',{callbackUrl:'/'},{prompt:'select_account consent',scope:GOOGLE_SCOPES,access_type:'offline'})}>Cambiar cuenta</button>
+                <button disabled={busy} onClick={()=>run(()=>loadGoogle())}>Actualizar</button></div>}
               {(view === "inicio" || view === "ajustes") && appearance.editor}
               <div className="page-head">
-                <div>{view === 'inicio' && <span className="orbit-eyebrow">TU DÍA · A TU RITMO</span>}<h1>{title[view]}</h1><p>{view === 'inicio' ? 'Tu agenda, tus conversaciones y algo de espacio para pensar.' : subtitle[view]}</p></div>
+                <div>{view === 'inicio' && <span className="orbit-eyebrow">{fmtDayLong(new Date())}</span>}<h1>{title[view]}</h1><p>{view === 'inicio' ? privateMode ? [googleStatus.calendar === true ? todayEvents.length+' reuniones hoy' : 'Calendar · '+(googleStatus.calendar===null?'actualizando':'sin acceso'),googleStatus.gmail===true ? unread+' sin leer en la bandeja reciente' : 'Gmail · '+(googleStatus.gmail===null?'actualizando':'sin acceso')].join('   /   ') : 'Demostración con datos ficticios' : subtitle[view]}</p></div>
                 {view === 'inicio' && <button className="btn" onClick={() => setConnectionGuide(true)}>Mi espacio ↗</button>}
                 {view === 'archivos' && dirty && <button className="btn primary" disabled={busy} onClick={() => run(save)}>Guardar documentos</button>}
                 {view === 'agenda' && <button className="btn primary" onClick={() => setEventForm({ title: '', date: day, time: '09:00', duration: '30', attendees: '' })}>＋ Nueva reunión</button>}
@@ -462,7 +479,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
               </div>
 
               {googleError && privateMode && <div className="inline-warn">{googleError} <button onClick={() => setView('ajustes')}>Revisar conexión →</button></div>}
-              {needsConnection && <div className="orbit-connect-strip"><span className="live-dot" /><span>{privateMode ? 'Completá tus conexiones para traer tu día a este espacio.' : 'Datos de ejemplo · conectá Gmail y tu IA para empezar.'}</span><button onClick={() => setConnectionGuide(true)}>Conectar →</button></div>}
+              {needsConnection && !privateMode && <div className="orbit-connect-strip"><span className="live-dot" /><span>{privateMode ? 'Completá tus conexiones para traer tu día a este espacio.' : 'Datos de ejemplo · conectá Gmail y tu IA para empezar.'}</span><button onClick={() => setConnectionGuide(true)}>Conectar →</button></div>}
 
               {/* ---------------- INICIO ---------------- */}
               {view === 'inicio' && <OrbitaDashboard
@@ -654,7 +671,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
                   <div className="conn-row"><span className="conn-ic">◷</span><span><b>Calendar</b><small>Leer y crear eventos</small></span><span className={`pill ${privateMode && googleStatus.calendar ? 'ac' : 'wa'}`}>{!privateMode ? 'demo' : googleStatus.calendar === null ? 'verificando' : googleStatus.calendar ? 'activo' : 'sin conectar'}</span></div>
                   <div className="conn-row"><span className="conn-ic">✉</span><span><b>Gmail</b><small>Leer y enviar correo</small></span><span className={`pill ${privateMode && googleStatus.gmail ? 'ac' : 'wa'}`}>{!privateMode ? 'demo' : googleStatus.gmail === null ? 'verificando' : googleStatus.gmail ? 'activo' : 'sin conectar'}</span></div>
                   <div className="row-flex">
-                    <button className="btn" disabled={!authConfigured || busy} onClick={() => signIn('google', { callbackUrl: '/' }, { scope: GOOGLE_SCOPES, access_type: 'offline', prompt: 'consent' })}>{googleConnected ? 'Volver a autorizar' : 'Conectar Google'}</button>
+                    <button className="btn" disabled={!authConfigured || busy} onClick={() => signIn('google', { callbackUrl: '/' }, { scope: GOOGLE_SCOPES, access_type: 'offline', prompt: 'select_account consent' })}>{googleConnected ? 'Volver a autorizar' : 'Conectar Google'}</button>
                     {privateMode && googleConnected && <button className="btn ghost" disabled={busy} onClick={() => run(async () => { await loadGoogle(true); setNotice('Conexiones verificadas.'); })}>Verificar</button>}
                   </div>
                   <p className="hint">Si Google no está habilitado para alguna API, vas a ver el aviso arriba al volver al inicio.</p>

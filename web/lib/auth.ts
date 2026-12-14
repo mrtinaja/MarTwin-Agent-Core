@@ -7,7 +7,7 @@ export const authConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.en
 export const authOptions: NextAuthOptions = {
   providers: authConfigured ? [GoogleProvider({
     clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    authorization: { params: { scope: GOOGLE_SCOPES, access_type: 'offline', prompt: 'consent' } }
+    authorization: { params: { scope: GOOGLE_SCOPES, access_type: 'offline', prompt: 'select_account consent' } }
   })] : [],
   session: { strategy: 'jwt', maxAge: 7 * 24 * 3600 },
   secret: process.env.NEXTAUTH_SECRET,
