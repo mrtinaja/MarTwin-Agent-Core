@@ -113,7 +113,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const authPending = authConfigured && status === 'loading';
 
   const [view, setView] = useState<View>('inicio');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [expandedNav, setExpandedNav] = useState<View | 'nuevo' | null>(null);
   const [dark, setDark] = useState(false);
   const [motion, setMotion] = useState(true);
   const [workspace, setWorkspace] = useState<Workspace>(cloneSeed);
@@ -363,24 +363,24 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
   return (
     <div className={`app ${dark ? 'dark' : ''} ${motion ? '' : 'motion-off'}`}>
-      <div className={`app-shell ${sidebarOpen ? 'sidebar-open' : 'sidebar-collapsed'}`}>
+      <div className="app-shell sidebar-collapsed">
         <aside className="side">
           <a href="/" className="brand-link" aria-label="MarTwin inicio"><Logo /></a>
-          <button className="sidebar-toggle" aria-expanded={sidebarOpen} aria-controls="workspace-navigation" aria-label={sidebarOpen ? 'Contraer menú' : 'Desplegar menú'} title={sidebarOpen ? 'Contraer menú' : 'Desplegar menú'} onClick={() => setSidebarOpen(open => !open)}>
+          <button className="sidebar-toggle" aria-expanded={expandedNav !== null} aria-controls="workspace-navigation" aria-label={expandedNav ? 'Contraer etiqueta' : 'Mostrar sección actual'} title={expandedNav ? 'Contraer etiqueta' : 'Mostrar sección actual'} onClick={() => setExpandedNav(current => current ? null : view)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16m4-12 4 4-4 4" /></svg>
             <span className="nav-label">Contraer menú</span>
           </button>
-          <button className="new-button" aria-label="Nuevo" title="Nuevo" onClick={() => { setAssistant(true); setQuestion(''); }}><span aria-hidden="true">＋</span><span className="nav-label">Nuevo</span></button>
+          <button className={`new-button ${expandedNav === 'nuevo' ? 'nav-expanded' : ''}`} aria-label="Nuevo" title="Nuevo" onClick={() => { setExpandedNav('nuevo'); setAssistant(true); setQuestion(''); }}><span aria-hidden="true">＋</span><span className="nav-label">Nuevo</span></button>
           <nav id="workspace-navigation" className="side-nav" aria-label="Navegación principal">
             {([['inicio', 'Inicio'], ['agenda', 'Agenda'], ['bandeja', 'Bandeja'], ['archivos', 'Archivos'], ['equipo', 'Equipo']] as [View, string][]).map(([key, label]) => (
-              <button key={key} className={view === key ? 'on' : ''} aria-label={label} title={label} aria-current={view === key ? 'page' : undefined} onClick={() => { setView(key); setSidebarOpen(true); }}>
+              <button key={key} className={`${view === key ? 'on' : ''} ${expandedNav === key ? 'nav-expanded' : ''}`} aria-label={label} title={label} aria-current={view === key ? 'page' : undefined} onClick={() => { setView(key); setExpandedNav(key); }}>
                 <NavIcon name={key} /><span className="nav-label">{label}</span>
                 {key === 'bandeja' && unread > 0 && <span className="nav-count">{unread}</span>}
               </button>
             ))}
           </nav>
           <div className="side-foot">
-            <button className={view === 'ajustes' ? 'on' : ''} aria-label="Ajustes" title="Ajustes" aria-current={view === 'ajustes' ? 'page' : undefined} onClick={() => { setView('ajustes'); setSidebarOpen(true); }}><NavIcon name="ajustes" /><span className="nav-label">Ajustes</span></button>
+            <button className={`${view === 'ajustes' ? 'on' : ''} ${expandedNav === 'ajustes' ? 'nav-expanded' : ''}`} aria-label="Ajustes" title="Ajustes" aria-current={view === 'ajustes' ? 'page' : undefined} onClick={() => { setView('ajustes'); setExpandedNav('ajustes'); }}><NavIcon name="ajustes" /><span className="nav-label">Ajustes</span></button>
             <button className="who" aria-label={privateMode ? 'Cerrar sesión' : 'Ingresar con Google'} onClick={() => privateMode ? signOut() : signIn('google')} title={privateMode ? 'Cerrar sesión' : 'Ingresar con Google'}>
               <span className="row-ava ac">{privateMode ? (session?.user?.name?.slice(0, 2).toUpperCase() || 'YO') : 'DE'}</span>
               <span className="nav-label"><b>{privateMode ? session?.user?.name || 'Tu cuenta' : 'Demo pública'}</b><small>{privateMode ? 'Espacio personal' : 'Datos ficticios'}</small></span>
@@ -666,7 +666,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
               {view === 'ajustes' && <div className="settings-grid">
                 <section className="card set-card">
                   <h2>Cuenta</h2>
-                  <p>Ingresaste con Google. Tu espacio es privado.</p>
+                  <p>{privateMode ? 'Ingresaste con Google. Tu espacio es privado.' : 'Estás en la demo. Ingresá con Google para conectar tu espacio privado.'}</p>
                   {privateMode ? <>
                     <div className="conn-row"><span className="conn-ic">{session?.user?.name?.slice(0, 2).toUpperCase() || 'YO'}</span><span><b>{session?.user?.name}</b><small>{session?.user?.email}</small></span><button className="btn sm ghost" onClick={() => signOut()}>Cerrar sesión</button></div>
                     <div className="conn-row"><span className="conn-ic">◎</span><span><b>Espacio personal</b><small>{workspace.documents.length} documentos · {workspace.tasks.length} tareas</small></span></div>
@@ -679,9 +679,9 @@ function App({ authConfigured }: { authConfigured: boolean }) {
                 <section className="card set-card">
                   <h2>Google</h2>
                   <p>Drive, Calendar y Gmail con los permisos que autorizaste.</p>
-                  <div className="conn-row"><span className="conn-ic">▤</span><span><b>Drive</b><small>Solo archivos de MarTwin</small></span><span className={`pill ${googleStatus.drive ? 'ac' : 'wa'}`}>{googleStatus.drive ? 'activo' : 'sin datos'}</span></div>
-                  <div className="conn-row"><span className="conn-ic">◷</span><span><b>Calendar</b><small>Leer y crear eventos</small></span><span className={`pill ${googleStatus.calendar ? 'ac' : 'wa'}`}>{googleStatus.calendar ? 'activo' : 'sin datos'}</span></div>
-                  <div className="conn-row"><span className="conn-ic">✉</span><span><b>Gmail</b><small>Leer y enviar correo</small></span><span className={`pill ${googleStatus.gmail ? 'ac' : 'wa'}`}>{googleStatus.gmail ? 'activo' : 'sin datos'}</span></div>
+                  <div className="conn-row"><span className="conn-ic">▤</span><span><b>Drive</b><small>Solo archivos de MarTwin</small></span><span className={`pill ${privateMode && googleStatus.drive ? 'ac' : 'wa'}`}>{!privateMode ? 'demo' : googleStatus.drive === null ? 'verificando' : googleStatus.drive ? 'activo' : 'sin conectar'}</span></div>
+                  <div className="conn-row"><span className="conn-ic">◷</span><span><b>Calendar</b><small>Leer y crear eventos</small></span><span className={`pill ${privateMode && googleStatus.calendar ? 'ac' : 'wa'}`}>{!privateMode ? 'demo' : googleStatus.calendar === null ? 'verificando' : googleStatus.calendar ? 'activo' : 'sin conectar'}</span></div>
+                  <div className="conn-row"><span className="conn-ic">✉</span><span><b>Gmail</b><small>Leer y enviar correo</small></span><span className={`pill ${privateMode && googleStatus.gmail ? 'ac' : 'wa'}`}>{!privateMode ? 'demo' : googleStatus.gmail === null ? 'verificando' : googleStatus.gmail ? 'activo' : 'sin conectar'}</span></div>
                   <div className="row-flex">
                     <button className="btn" disabled={!authConfigured || busy} onClick={() => signIn('google', { callbackUrl: '/' }, { scope: GOOGLE_SCOPES, access_type: 'offline', prompt: 'consent' })}>{googleConnected ? 'Volver a autorizar' : 'Conectar Google'}</button>
                     {privateMode && googleConnected && <button className="btn ghost" disabled={busy} onClick={() => run(async () => { await loadGoogle(true); setNotice('Conexiones verificadas.'); })}>Verificar</button>}

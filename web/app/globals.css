@@ -685,20 +685,38 @@ body:has(.app.dark) { background: #121413; }
 .assistant-strip {
   position: relative; isolation: isolate;
   background: linear-gradient(125deg, var(--accent-soft), var(--surface) 62%);
+  box-shadow: 0 4px 0 var(--accent-line), 0 15px 28px -20px rgba(0,0,0,.6);
+  animation: assistant-reveal .7s ease-out;
+}
+.assistant-strip > .orb {
+  position: relative; width: 46px; height: 46px; margin: 4px 8px;
+  transform: perspective(400px) rotateX(16deg) rotateY(-22deg) rotateZ(-8deg);
+  box-shadow: 4px 5px 0 #075e4d, 9px 14px 16px -7px rgba(0,0,0,.4), inset 0 1px 2px rgba(255,255,255,.7);
+  transition: transform .35s ease;
+}
+.assistant-strip > .orb::before {
+  content: ''; position: absolute; inset: -6px; border: 1px solid var(--accent);
+  border-radius: 16px; opacity: .45; transform: translate(-3px, -3px);
+}
+@keyframes assistant-reveal {
+  from { opacity: 0; transform: perspective(900px) rotateX(9deg) translateY(12px); }
+  to { opacity: 1; transform: perspective(900px) rotateX(0) translateY(0); }
 }
 .assistant-strip::after {
   content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
-  background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.2) 48%, transparent 70%);
+  background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.42) 48%, transparent 70%);
   transform: translateX(-110%); transition: transform .65s ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .assistant-strip:hover { transform: perspective(1000px) rotateX(2deg) rotateY(-1deg) translateY(-3px); border-color: var(--accent-line); }
+  .assistant-strip:hover, .assistant-strip:focus-within { transform: perspective(900px) rotateX(6deg) rotateY(-1.5deg) translateY(-6px); border-color: var(--accent); }
+  .assistant-strip:hover > .orb, .assistant-strip:focus-within > .orb { transform: perspective(400px) rotateX(-12deg) rotateY(26deg) rotateZ(8deg) translateY(-5px); }
   .assistant-strip:hover::after { transform: translateX(110%); }
   .side-nav button:hover svg { transform: translateY(-1px); }
 }
 .side-nav svg { transition: transform .18s ease; }
 .motion-off *, .motion-off *::before, .motion-off *::after { animation: none !important; transition: none !important; }
-.motion-off .assistant-strip:hover { transform: none; }
+.motion-off .assistant-strip:hover, .motion-off .assistant-strip:focus-within { transform: none; }
+.motion-off .assistant-strip:hover > .orb, .motion-off .assistant-strip:focus-within > .orb { transform: perspective(400px) rotateX(16deg) rotateY(-22deg) rotateZ(-8deg); }
 .motion-off .assistant-strip::after { display: none; }
 @media (min-width: 1500px) {
   .content { padding: 30px 34px 80px; }
@@ -756,9 +774,27 @@ body:has(.app.dark) { background: #121413; }
   .preview { padding: 14px; }
   .editor { padding: 18px 16px; }
 }
+/* Only the activated destination opens; the rail never changes width. */
+.side-nav button, .side-foot > button, .side .new-button {
+  position: relative; width: 46px; min-height: 38px; flex-shrink: 0;
+  transition: width .28s cubic-bezier(.22,1,.36,1), background .18s ease, color .18s ease;
+}
+.sidebar-collapsed .side .nav-expanded {
+  width: 170px; gap: 11px; z-index: 2; justify-content: flex-start;
+  background: var(--accent-soft); color: var(--accent-2);
+  box-shadow: 0 3px 0 var(--accent-line), 6px 10px 20px -10px rgba(0,0,0,.5);
+}
+.sidebar-collapsed .side .new-button.nav-expanded { background: var(--accent); color: var(--on-accent); }
+.sidebar-collapsed .side .nav-expanded .nav-label { max-width: 130px; opacity: 1; animation: nav-unfold .28s ease-out both; }
+.sidebar-collapsed .nav-expanded .nav-count { position: static; margin-left: auto; }
+@keyframes nav-unfold {
+  from { opacity: 0; transform: perspective(300px) rotateY(-35deg) translateX(-8px); }
+  to { opacity: 1; transform: perspective(300px) rotateY(0) translateX(0); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
   .logo-wave { opacity: .15; }
-  .assistant-strip:hover { transform: none; }
+  .assistant-strip:hover, .assistant-strip:focus-within { transform: none; }
+  .assistant-strip:hover > .orb, .assistant-strip:focus-within > .orb { transform: perspective(400px) rotateX(16deg) rotateY(-22deg) rotateZ(-8deg); }
   .assistant-strip::after { display: none; }
 }
