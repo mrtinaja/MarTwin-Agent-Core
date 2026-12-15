@@ -320,3 +320,33 @@ body:has(.app:not(.dark)) {background:white}
 .app .orbit-calendar .orbit-mini-event {background:var(--surface-2)}
 .app .orbit-calendar .orbit-mini-event:hover {background:var(--surface-3)}
 .app .orbit-calendar .cal-today {border-color:var(--accent);color:var(--accent-2)}
+
+/* Aurora petróleo */
+.app.dark { --aurora-glow:#00c8de; --aurora-mid:#075160; --glass-rim:#ffffff35; --glass-ink:#042129; }
+.app:not(.dark) { --aurora-glow:#54e4ee; --aurora-mid:#90c5cd; --glass-rim:#ffffffcf; --glass-ink:#fff; }
+.app .app-shell { isolation:isolate; overflow:clip; }
+.app .app-shell::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(ellipse 48% 22% at 55% 52%,var(--aurora-glow),transparent),
+    radial-gradient(ellipse 60% 50% at 90% 32%,var(--aurora-mid),transparent),
+    radial-gradient(ellipse 50% 28% at 14% 83%,var(--aurora-glow),transparent);
+  transform:rotate(-24deg) scale(1.25); filter:blur(26px);
+}
+.app .app-shell .card, .app .orbita-grid > .card:nth-child(n) {
+  background:color-mix(in srgb,var(--glass-ink) 68%,transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(125%);
+  backdrop-filter:blur(18px) saturate(125%);
+  border:1px solid var(--glass-rim); border-radius:22px;
+  box-shadow:0 16px 36px #00141c21,inset 0 1px #ffffff19;
+}
+.app .orbita-grid .orbit-gmail :is(.orbit-card-head,.orbit-mail-item:not(.unread)) {background:transparent}
+.app .orbita-grid .orbit-gmail .orbit-mail-item.unread,
+.app .orbita-grid .orbit-gmail .orbit-gmail-search,
+.app .orbita-grid .orbit-calendar .orbit-mini-event {background:color-mix(in srgb,var(--surface-2) 42%,transparent)}
+.app .orbita-grid .orbit-gmail .orbit-mail-item:hover,
+.app .orbita-grid .orbit-calendar .orbit-mini-event:hover {background:var(--surface-3)}
+.app.dark .orbita-grid .card {--muted:#e0f5f9;--accent-2:#a0f9ff}
+@media (prefers-reduced-transparency:reduce) {
+  .app .app-shell .card,.app .orbita-grid > .card:nth-child(n) {background:var(--surface);backdrop-filter:none}
+}
