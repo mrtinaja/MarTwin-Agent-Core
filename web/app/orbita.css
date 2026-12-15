@@ -350,3 +350,17 @@ body:has(.app:not(.dark)) {background:white}
 @media (prefers-reduced-transparency:reduce) {
   .app .app-shell .card,.app .orbita-grid > .card:nth-child(n) {background:var(--surface);backdrop-filter:none}
 }
+.app .content, .app .orbita-grid > *, .app .person-top > span, .app .person-line > * {min-width:0}
+.app .person-card, .app .orbit-person-note, .app .orbit-card-head {overflow-wrap:anywhere}
+.app .orbit-card-head {flex-wrap:wrap;gap:8px}
+@media (min-width:901px) and (max-height:760px) {
+ .app .side {gap:8px;padding-block:10px}
+ .app .side-nav button,.app .side-foot > button {min-height:34px;padding-block:5px}
+}
+@media (max-width:900px) {
+ .app .sidebar-toggle {display:none}
+ .app .side-nav {justify-content:space-between}
+ .app .content {padding:18px 12px 48px}
+ .app .topline {position:static}
+ .app .orbita-grid {grid-template-columns:minmax(0,1fr)}
+}

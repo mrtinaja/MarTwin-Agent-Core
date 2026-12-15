@@ -198,8 +198,26 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   }, []);
 
   useEffect(() => {
+    setExpandedNav(null);
+    window.scrollTo({ top: 0, behavior: 'instant' });
     if (window.location.hash.slice(1) !== view) window.history.replaceState(null, '', '#' + view);
   }, [view]);
+
+  useEffect(() => {
+    if (!expandedNav) return;
+    const close = () => setExpandedNav(null);
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const timer = window.setTimeout(close, 1800);
+    window.addEventListener('keydown', escape);
+    window.addEventListener('blur', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', escape);
+      window.removeEventListener('blur', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [expandedNav]);
 
   useEffect(() => {
     if (authPending) return;
@@ -281,7 +299,19 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const unread = mail.filter(m => m.unread).length;
   const visibleMail = bandejaFilter === 'sinLeer' ? mail.filter(m => m.unread) : mail;
   const pending = workspace.tasks.filter(t => t.status !== 'Hecho');
-  const people = Array.from(events.reduce((map, e) => {
+  const eventTime = (e: EventItem) => new Date(e.allDay ? e.start.slice(0,10) + 'T00:00:00' : e.start).getTime();
+  const orderedEvents = [...events].sort((a,b) => eventTime(b) - eventTime(a));
+  const recent = new Map<string, {email:string; name:string; next:string; count:number}>();
+  for (const event of orderedEvents) {
+    if (eventTime(event) > Date.now()) continue;
+    for (const guest of event.attendees) {
+      const previous = recent.get(guest.email);
+      if (previous) previous.count++;
+      else recent.set(guest.email, {email:guest.email, name:guest.name, next:event.title, count:1});
+    }
+  }
+  const recentPeople = Array.from(recent.values());
+  const people = Array.from(orderedEvents.reduce((map, e) => {
     e.attendees.forEach(a => {
       const prev = map.get(a.email) || { email: a.email, name: a.name, count: 0, next: '' };
       map.set(a.email, { ...prev, count: prev.count + 1, next: prev.next || e.title });
@@ -405,7 +435,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
   const title: Record<View, string> = {
     inicio: privateMode ? 'Buen día, ' + (session?.user?.name?.split(' ')[0] || 'de nuevo') + '.' : 'Buen día.',
-    agenda: 'Agenda', bandeja: 'Bandeja', archivos: 'Archivos', equipo: 'Equipo', ajustes: 'Ajustes'
+    agenda: 'Agenda', bandeja: 'Bandeja', archivos: 'Archivos', equipo: 'Contactos', ajustes: 'Ajustes'
   };
   const subtitle: Record<View, string> = {
     inicio: `${fmtDayLong(new Date())} · ${todayEvents.length} reuniones, ${unread} sin leer y ${pending.length} pendientes.`,
@@ -419,23 +449,23 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   return (
     <div style={appearance.style} data-layout={appearance.layout} className={`app ${dark ? 'dark' : ''} ${motion ? '' : 'motion-off'}`}>
       <div className="app-shell sidebar-collapsed">
-        <aside className="side">
+        <aside className="side" onPointerLeave={() => setExpandedNav(null)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setExpandedNav(null); }}>
           <a href="/" className="brand-link" aria-label="MarTwin inicio"><Logo /></a>
           <button className="sidebar-toggle" aria-expanded={expandedNav !== null} aria-controls="workspace-navigation" aria-label={expandedNav ? 'Contraer etiqueta' : 'Mostrar sección actual'} title={expandedNav ? 'Contraer etiqueta' : 'Mostrar sección actual'} onClick={() => setExpandedNav(current => current ? null : view)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16m4-12 4 4-4 4" /></svg>
             <span className="nav-label">Contraer menú</span>
           </button>
-          <button className={`new-button ${expandedNav === 'nuevo' ? 'nav-expanded' : ''}`} aria-label="Nuevo" title="Nuevo" onClick={() => { setExpandedNav('nuevo'); openAssistant(); setQuestion(''); }}><span aria-hidden="true">＋</span><span className="nav-label">Nuevo</span></button>
+          <button className={`new-button ${expandedNav === 'nuevo' ? 'nav-expanded' : ''}`} aria-label="Nuevo" title="Nuevo" onClick={() => { setExpandedNav(null); openAssistant(); setQuestion(''); }}><span aria-hidden="true">＋</span><span className="nav-label">Nuevo</span></button>
           <nav id="workspace-navigation" className="side-nav" aria-label="Navegación principal">
-            {([['inicio', 'Inicio'], ['agenda', 'Agenda'], ['bandeja', 'Bandeja'], ['archivos', 'Archivos'], ['equipo', 'Equipo']] as [View, string][]).map(([key, label]) => (
-              <button key={key} className={`${view === key ? 'on' : ''} ${expandedNav === key ? 'nav-expanded' : ''}`} aria-label={label} title={label} aria-current={view === key ? 'page' : undefined} onClick={() => { setView(key); setExpandedNav(key); }}>
+            {([['inicio', 'Inicio'], ['agenda', 'Agenda'], ['bandeja', 'Bandeja'], ['archivos', 'Archivos'], ['equipo', 'Contactos']] as [View, string][]).map(([key, label]) => (
+              <button key={key} className={`${view === key ? 'on' : ''} ${expandedNav === key ? 'nav-expanded' : ''}`} aria-label={label} title={label} aria-current={view === key ? 'page' : undefined} onClick={() => { setView(key); setExpandedNav(null); }}>
                 <NavIcon name={key} /><span className="nav-label">{label}</span>
                 {key === 'bandeja' && unread > 0 && <span className="nav-count">{unread}</span>}
               </button>
             ))}
           </nav>
           <div className="side-foot">
-            <button className={`${view === 'ajustes' ? 'on' : ''} ${expandedNav === 'ajustes' ? 'nav-expanded' : ''}`} aria-label="Ajustes" title="Ajustes" aria-current={view === 'ajustes' ? 'page' : undefined} onClick={() => { setView('ajustes'); setExpandedNav('ajustes'); }}><NavIcon name="ajustes" /><span className="nav-label">Ajustes</span></button>
+            <button className={`${view === 'ajustes' ? 'on' : ''} ${expandedNav === 'ajustes' ? 'nav-expanded' : ''}`} aria-label="Ajustes" title="Ajustes" aria-current={view === 'ajustes' ? 'page' : undefined} onClick={() => { setView('ajustes'); setExpandedNav(null); }}><NavIcon name="ajustes" /><span className="nav-label">Ajustes</span></button>
             <button className="who" aria-label={privateMode ? 'Cerrar sesión' : 'Ingresar con Google'} onClick={() => privateMode ? signOut() : signIn('google')} title={privateMode ? 'Cerrar sesión' : 'Ingresar con Google'}>
               <span className="row-ava ac">{privateMode ? (session?.user?.name?.slice(0, 2).toUpperCase() || 'YO') : 'DE'}</span>
               <span className="nav-label"><b>{privateMode ? session?.user?.name || 'Tu cuenta' : 'Demo pública'}</b><small>{privateMode ? 'Espacio personal' : 'Datos ficticios'}</small></span>
@@ -485,7 +515,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
               {/* ---------------- INICIO ---------------- */}
               {view === 'inicio' && <OrbitaDashboard
-                events={events} mail={mail} people={people} tasks={workspace.tasks}
+                events={events} mail={mail} people={recentPeople} tasks={workspace.tasks}
                 privateMode={privateMode} calendarConnected={privateMode && googleStatus.calendar === true}
                 gmailConnected={privateMode && googleStatus.gmail === true} aiConnected={Boolean(aiConnection)}
                 provider={aiConnection?.provider} model={aiConnection?.model}
@@ -647,9 +677,9 @@ function App({ authConfigured }: { authConfigured: boolean }) {
                 <div className="person-card" key={p.email}>
                   <div className="person-top"><span className="row-ava ac">{initials(p.name)}</span><span><b>{p.name}</b><small>{p.email}</small></span></div>
                   <div className="person-line"><span>Reuniones</span><b>{p.count}</b></div>
-                  <div className="person-line"><span>Última</span><b>{p.next}</b></div>
+                  <div className="person-line"><span>Más reciente en agenda</span><b>{p.next}</b></div>
                 </div>
-              ))}</div> : <EmptyBig title="Tu equipo aparece acá" text="Se arma con los invitados de tus reuniones. No cargamos contactos que no estén en tu calendario." />)}
+              ))}</div> : <EmptyBig title="Tus contactos aparecen acá" text="Se arma con los invitados de tus reuniones. No cargamos contactos que no estén en tu calendario." />)}
               {view === 'equipo' && <section className="card team-note"><div className="card-head"><h2>Privacidad</h2></div><p className="pad">MarTwin lee solo los eventos y los invitados de tu calendario para mostrar esta lista. No guarda una agenda de contactos aparte.</p></section>}
 
               {/* ---------------- AJUSTES ---------------- */}

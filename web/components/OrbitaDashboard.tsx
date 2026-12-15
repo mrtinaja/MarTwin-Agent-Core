@@ -81,10 +81,10 @@ export default function OrbitaDashboard(props: Props) {
     </section>
 
     <section className="card orbit-people">
-      <div className="orbit-card-head"><h2>Personas cerca</h2><button className="link" onClick={props.onTeam}>Ver equipo ↗</button></div>
-      <p className="orbit-caption">Tu círculo de trabajo, a partir de tus reuniones.</p>
-      {props.people.length ? <><div className="orbit-avatars">{props.people.slice(0, 5).map(p => <button className={`orbit-person ${p.email === selectedPerson ? 'selected' : ''}`} key={p.email} aria-label={`Ver a ${p.name}`} aria-pressed={p.email === selectedPerson} onClick={() => setSelectedPerson(p.email)}>{initials(p.name)}</button>)}</div><div className="orbit-person-list">{(person ? [person] : props.people.slice(0, 2)).map(p => <button className="orbit-person-note" onClick={props.onTeam} key={p.email}><span>{p.name}<small>{p.next}</small></span><span className="orbit-caption">{p.count} {p.count === 1 ? 'reunión' : 'reuniones'}</span></button>)}</div></> : <div className="orbit-soft-note">{props.privateMode && !props.calendarConnected ? 'Conectá tu calendario para ver a las personas con las que trabajás.' : 'Cuando tengas invitados en tus reuniones, aparecerán acá.'}</div>}
-      {upcoming && <p className="orbit-next-meeting">Próxima reunión · {time(upcoming.start)} · {upcoming.title}</p>}
+      <div className="orbit-card-head"><h2>Últimas interacciones</h2><button className="link" onClick={props.onTeam}>Ver contactos ↗</button></div>
+      <p className="orbit-caption">Invitados de tus reuniones recientes.</p>
+      {props.people.length ? <><div className="orbit-avatars">{props.people.slice(0, 5).map(p => <button className={`orbit-person ${p.email === selectedPerson ? 'selected' : ''}`} key={p.email} aria-label={`Ver a ${p.name}`} aria-pressed={p.email === selectedPerson} onClick={() => setSelectedPerson(p.email)}>{initials(p.name)}</button>)}</div><div className="orbit-person-list">{(person ? [person] : props.people.slice(0, 2)).map(p => <button className="orbit-person-note" onClick={props.onTeam} key={p.email}><span>{p.name}<small>{p.next}</small></span><span className="orbit-caption">↗</span></button>)}</div></> : <div className="orbit-soft-note">{props.privateMode && !props.calendarConnected ? 'Conectá tu calendario para ver a las personas con las que trabajás.' : 'Cuando tengas invitados en tus reuniones, aparecerán acá.'}</div>}
+      {upcoming && <p className="orbit-next-meeting">Próximo evento · {upcoming.allDay ? upcoming.start.slice(0,10).split('-').reverse().join('/') : new Date(upcoming.start).toLocaleString('es-AR', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · {upcoming.title}</p>}
     </section>
 
     <section className="card orbit-next-step">
