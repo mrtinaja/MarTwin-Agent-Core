@@ -4,7 +4,7 @@ import { googleJson } from '../../../lib/google';
 import { api, body, HttpError, sameOrigin } from '../../../lib/http';
 
 type DriveFile = { id: string; name: string; mimeType: string; webViewLink?: string; modifiedTime?: string; owners?: { displayName?: string; emailAddress?: string }[] };
-type CalendarEvent = { id: string; summary?: string; description?: string; location?: string; hangoutLink?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; attendees?: { email?: string; displayName?: string; responseStatus?: string }[] };
+type CalendarEvent = { iCalUID?: string; id: string; summary?: string; description?: string; location?: string; hangoutLink?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; attendees?: { email?: string; displayName?: string; responseStatus?: string }[] };
 type GmailMessage = { id: string; threadId: string; labelIds?: string[]; snippet?: string; internalDate?: string; payload?: { headers?: { name?: string; value?: string }[] } };
 
 function header(message: GmailMessage, name: string) {
@@ -27,10 +27,54 @@ export function GET(req: Request) {
       const days = Math.min(60, Math.max(1, Number(params.get('days')) || 14));
       const from = new Date(); from.setHours(0, 0, 0, 0);
       const to = new Date(from); to.setDate(to.getDate() + days);
-      const url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=100'
-        + '&timeMin=' + encodeURIComponent(from.toISOString()) + '&timeMax=' + encodeURIComponent(to.toISOString());
-      const data = await googleJson<{ items?: CalendarEvent[] }>(owner, url);
-      const items = (data.items || []).map(e => ({
+      from.setUTCDate(from.getUTCDate() - 32);
+      const base = 'https://www.googleapis.com/calendar/v3';
+      const calendars = new Set(['primary']);
+      let warning = '';
+      try {
+        let pageToken = '';
+        do {
+          const query = new URLSearchParams({ maxResults: '250', fields: 'nextPageToken,items(id,selected,primary,accessRole)' });
+          if (pageToken) query.set('pageToken', pageToken);
+          const list = await googleJson<{ nextPageToken?: string; items?: { id: string; selected?: boolean; primary?: boolean; accessRole?: string }[] }>(owner, base + '/users/me/calendarList?' + query);
+          for (const cal of list.items || []) {
+            if (cal.selected && !cal.primary && cal.accessRole !== 'freeBusyReader') calendars.add(cal.id);
+          }
+          pageToken = list.nextPageToken || '';
+        } while (pageToken);
+      } catch {
+        warning = 'No se pudo leer la lista de calendarios. Volvé a autorizar Google desde Ajustes.';
+      }
+      async function readCalendar(id: string) {
+        const events: CalendarEvent[] = [];
+        const query = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', maxResults: '2500',
+          timeMin: from.toISOString(), timeMax: to.toISOString() });
+        do {
+          const page = await googleJson<{ items?: CalendarEvent[]; nextPageToken?: string }>(owner!, base + '/calendars/' + encodeURIComponent(id) + '/events?' + query);
+          events.push(...(page.items || []));
+          if (!page.nextPageToken) break;
+          query.set('pageToken', page.nextPageToken);
+        } while (true);
+        return events;
+      }
+      const unique = new Map<string, CalendarEvent>();
+      const ids = [...calendars];
+      for (let i = 0; i < ids.length; i += 5) {
+        const batch = ids.slice(i, i + 5);
+        const results = await Promise.allSettled(batch.map(readCalendar));
+        results.forEach((result, index) => {
+          if (result.status === 'rejected') {
+            if (batch[index] === 'primary') throw result.reason;
+            warning = 'No se pudieron cargar todos los calendarios de Google.';
+            return;
+          }
+          for (const event of result.value) {
+            const key = JSON.stringify([event.iCalUID || event.id, event.start?.dateTime || event.start?.date]);
+            if (!unique.has(key)) unique.set(key, event);
+          }
+        });
+      }
+      const items = [...unique.values()].map(e => ({
         id: e.id,
         title: e.summary || 'Sin título',
         start: e.start?.dateTime || e.start?.date || '',
@@ -41,7 +85,7 @@ export function GET(req: Request) {
         description: e.description || '',
         attendees: (e.attendees || []).filter(a => a.email).map(a => ({ email: a.email!, name: a.displayName || a.email! }))
       }));
-      return Response.json({ items }, { headers: { 'Cache-Control': 'no-store' } });
+      return Response.json({ items, warning }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
     if (type === 'gmail') {

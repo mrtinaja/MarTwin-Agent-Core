@@ -29,7 +29,7 @@ export default function OrbitaDashboard(props: Props) {
   const filteredMail = props.mail.filter(m => (!onlyUnread || m.unread) && `${m.fromName} ${m.subject} ${m.snippet}`.toLocaleLowerCase('es').includes(mailSearch.toLocaleLowerCase('es')));
   const pending = props.tasks.filter(t => t.status !== 'Hecho');
   const person = props.people.find(p => p.email === selectedPerson);
-  const future = props.events.filter(e => new Date(e.end).getTime() > Date.now()).sort((a, b) => a.start.localeCompare(b.start));
+  const future = props.events.filter(e => new Date(e.allDay ? e.end.slice(0, 10) + 'T00:00:00' : e.end).getTime() > Date.now()).sort((a, b) => a.start.localeCompare(b.start));
   const upcoming = future[0];
   const nextPrompt = pending.length ? `Ayudame a planificar el siguiente paso para: ${pending[0].title}.` : 'Ayudame a organizar mi próximo bloque de trabajo.';
   function moveMonth(direction: number) {
@@ -64,7 +64,7 @@ export default function OrbitaDashboard(props: Props) {
         })}
       </div>
       <div className="orbit-day-events" aria-live="polite" key={selected}>
-        {selectedEvents.length ? selectedEvents.slice(0, 2).map(e => <button className="orbit-mini-event" key={e.id} onClick={() => props.onAgenda(selected)}><time>{e.allDay ? 'Todo el día' : time(e.start)}</time><span>{e.title}<small>{e.location || 'Google Calendar'}</small></span><span aria-hidden="true">↗</span></button>) : <div className="orbit-calendar-empty">{props.privateMode && !props.calendarConnected ? <button className="link" onClick={props.onConnect}>Conectá Google para traer tu agenda →</button> : 'Sin eventos cargados para este día.'}</div>}
+        {selectedEvents.length ? selectedEvents.map(e => <button className="orbit-mini-event" key={e.id} onClick={() => props.onAgenda(selected)}><time>{e.allDay ? 'Todo el día' : time(e.start)}</time><span>{e.title}<small>{e.location || 'Google Calendar'}</small></span><span aria-hidden="true">↗</span></button>) : <div className="orbit-calendar-empty">{props.privateMode && !props.calendarConnected ? <button className="link" onClick={props.onConnect}>Conectá Google para traer tu agenda →</button> : 'Sin eventos cargados para este día.'}</div>}
       </div>
       <button className="orbit-card-link" onClick={() => props.onAgenda(selected)}>Abrir agenda <span aria-hidden="true">↗</span></button>
     </section>

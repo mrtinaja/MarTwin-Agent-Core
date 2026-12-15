@@ -240,8 +240,10 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
   async function loadGoogle(hasConnection = true) {
     if (!hasConnection) { setGoogleStatus({ drive: false, calendar: false, gmail: false }); return; }
+    let calendarWarning = '';
     const load = async <T,>(type: string, days?: number) => {
-      const data = await request<{ items: T[] }>(`/api/google?type=${type}${days ? `&days=${days}` : ''}`);
+      const data = await request<{ items: T[]; warning?: string }>(`/api/google?type=${type}${days ? `&days=${days}` : ''}`);
+      if (type === 'calendar') calendarWarning = data.warning || '';
       return data.items;
     };
     const [d, c, g] = await Promise.allSettled([load<DriveItem>('drive'), load<EventItem>('calendar', 60), load<MailItem>('gmail')]);
@@ -250,6 +252,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
     setMail(g.status === 'fulfilled' ? g.value : []);
     setGoogleStatus({ drive: d.status === 'fulfilled', calendar: c.status === 'fulfilled', gmail: g.status === 'fulfilled' });
     const errors = [d,c,g].flatMap((r,i)=>r.status==='rejected' ? [['Drive','Calendar','Gmail'][i]+' · '+r.reason.message] : []);
+    if (calendarWarning) errors.push(calendarWarning);
     setGoogleError(errors.join(' · '));
   }
 
@@ -272,7 +275,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
   const current = workspace.documents.find(d => d.id === documentId) || workspace.documents[0];
   const today = dayKey(new Date());
-  const eventsOn = (key: string) => events.filter(e => e.start && dayKey(new Date(e.start)) === key).sort((a, b) => a.start.localeCompare(b.start));
+  const eventsOn = (key: string) => events.filter(e => e.start && (e.allDay ? e.start.slice(0, 10) : dayKey(new Date(e.start))) === key).sort((a, b) => a.start.localeCompare(b.start));
   const todayEvents = eventsOn(today);
   const todayGap = freeGap(todayEvents);
   const nextEvent = todayEvents.find(e => new Date(e.end).getTime() > Date.now()) || todayEvents[0];
