@@ -2,8 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 
 const fonts = ['Manrope, sans-serif','Georgia, serif','system-ui, sans-serif','monospace'];
 const palettes = [
-  ['#153c46','#2a5861','#62d7bb','#f4f1ea'],
-  ['#f4f1ea','#fffdf7','#207560','#153c46'],
+  ['#000000','#082c34','#29e5f5','#ffffff'],
+  ['#ffffff','#ffffff','#00cee5','#000000'],
   ['#242132','#38334c','#ffb592','#fff5ee'],
   ['#172921','#244536','#c7e88c','#f6faef']
 ];

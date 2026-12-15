@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-type Event = { id: string; title: string; start: string; end: string; allDay: boolean; location: string };
+type Event = { calendarName?: string; calendarColor?: string; id: string; title: string; start: string; end: string; allDay: boolean; location: string };
 type Mail = { id: string; fromName: string; subject: string; snippet: string; date: string; unread: boolean };
 type Person = { email: string; name: string; count: number; next: string };
 type Task = { id: string; title: string; status: string };
@@ -39,32 +39,33 @@ export default function OrbitaDashboard(props: Props) {
 
   return <div className="orbita-grid">
     <section className="card orbit-calendar" aria-label="Mini calendario">
-      <div className="orbit-card-head"><h2>Tu calendario</h2><span className="orbit-caption">{props.privateMode ? props.calendarConnected ? 'Google Calendar' : 'Sin conectar' : 'Vista de ejemplo'}</span></div>
+      <div className="orbit-card-head"><h2 className="provider-title"><svg aria-hidden="true" viewBox="0 0 32 32" width="24" height="24"><rect x="2" y="2" width="28" height="28" rx="4" fill="#4285f4"/><path fill="#fff" d="M8 8h16v16H8z"/><path fill="#fbbc04" d="M24 8h6v16h-6z"/><path fill="#34a853" d="M2 24h22v6H6q-4 0-4-4z"/><path fill="#ea4335" d="M24 24h6l-6 6z"/><text x="16" y="20" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1967d2">{new Date().getDate()}</text></svg>Google Calendar</h2><span className="orbit-caption">{props.privateMode ? props.calendarConnected ? 'Conectado' : 'Sin conectar' : 'Vista de ejemplo'}</span></div>
       {future.length > 0 && <div className="upcoming-list">
         <span className="orbit-caption">Próximos eventos</span>
         {future.slice(0,3).map(e=>{
           const start = new Date(e.allDay ? e.start.slice(0,10)+'T12:00:00' : e.start);
-          return <button className="orbit-mini-event" key={e.id} onClick={()=>props.onAgenda(dateKey(start))}>
+          return <button className="orbit-mini-event" style={{borderInlineStart: "4px solid " + (e.calendarColor || "var(--accent)")}} key={e.id} onClick={()=>props.onAgenda(dateKey(start))}>
             <time>{start.toLocaleDateString('es-AR',{day:'numeric',month:'short'})} · {e.allDay?'Todo el día':time(e.start)}</time>
-            <span>{e.title}</span><span aria-hidden="true">↗</span>
+            <span>{e.title}<small>{e.calendarName}</small></span><span aria-hidden="true">↗</span>
           </button>
         })}
       </div>}
       <div className="orbit-month-heading">
         <span>{month.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })}</span>
-        <div className="row-flex"><button className="icon-btn" aria-label="Mes anterior" onClick={() => moveMonth(-1)}>‹</button><button className="icon-btn" aria-label="Mes siguiente" onClick={() => moveMonth(1)}>›</button></div>
+        <div className="row-flex"><button className="cal-today" onClick={() => { const now = new Date(); setMonth(new Date(now.getFullYear(), now.getMonth(), 1)); setSelected(dateKey(now)); }}>Hoy</button><button className="icon-btn" aria-label="Mes anterior" onClick={() => moveMonth(-1)}>‹</button><button className="icon-btn" aria-label="Mes siguiente" onClick={() => moveMonth(1)}>›</button></div>
       </div>
       <div className="orbit-month" key={dateKey(month)} role="group" aria-label="Días del mes">
         {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <span className="orbit-weekday" key={'w' + i}>{d}</span>)}
         {Array.from({ length: offset }, (_, i) => <span aria-hidden="true" key={'s' + i} />)}
         {Array.from({ length: days }, (_, i) => {
           const date = new Date(month.getFullYear(), month.getMonth(), i + 1), key = dateKey(date);
-          const hasEvents = props.events.some(e => (e.allDay ? e.start.slice(0, 10) : dateKey(new Date(e.start))) === key);
-          return <button className={`orbit-date ${selected === key ? 'selected' : ''} ${hasEvents ? 'has-events' : ''}`} key={key} aria-pressed={selected === key} aria-current={key === dateKey(new Date()) ? 'date' : undefined} aria-label={date.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) + (hasEvents ? ', con eventos' : '')} onClick={() => setSelected(key)}>{i + 1}</button>;
+          const daily = props.events.filter(e => (e.allDay ? e.start.slice(0, 10) : dateKey(new Date(e.start))) === key);
+          const hasEvents = daily.length > 0;
+          return <button className={`orbit-date ${selected === key ? 'selected' : ''} ${hasEvents ? 'has-events' : ''}`} key={key} aria-pressed={selected === key} aria-current={key === dateKey(new Date()) ? 'date' : undefined} aria-label={date.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) + (hasEvents ? ', con eventos' : '')} onClick={() => setSelected(key)}>{i + 1}<span className="cal-dots" aria-hidden="true">{daily.slice(0, 3).map(e => <i key={e.id} style={{backgroundColor:e.calendarColor || 'var(--accent)'}} />)}</span></button>;
         })}
       </div>
       <div className="orbit-day-events" aria-live="polite" key={selected}>
-        {selectedEvents.length ? selectedEvents.map(e => <button className="orbit-mini-event" key={e.id} onClick={() => props.onAgenda(selected)}><time>{e.allDay ? 'Todo el día' : time(e.start)}</time><span>{e.title}<small>{e.location || 'Google Calendar'}</small></span><span aria-hidden="true">↗</span></button>) : <div className="orbit-calendar-empty">{props.privateMode && !props.calendarConnected ? <button className="link" onClick={props.onConnect}>Conectá Google para traer tu agenda →</button> : 'Sin eventos cargados para este día.'}</div>}
+        {selectedEvents.length ? selectedEvents.map(e => <button className="orbit-mini-event" style={{borderInlineStart: "4px solid " + (e.calendarColor || "var(--accent)")}} key={e.id} onClick={() => props.onAgenda(selected)}><time>{e.allDay ? 'Todo el día' : time(e.start)}</time><span>{e.title}<small>{[e.calendarName, e.location].filter(Boolean).join(' · ') || 'Google Calendar'}</small></span><span aria-hidden="true">↗</span></button>) : <div className="orbit-calendar-empty">{props.privateMode && !props.calendarConnected ? <button className="link" onClick={props.onConnect}>Conectá Google para traer tu agenda →</button> : 'Sin eventos cargados para este día.'}</div>}
       </div>
       <button className="orbit-card-link" onClick={() => props.onAgenda(selected)}>Abrir agenda <span aria-hidden="true">↗</span></button>
     </section>

@@ -4,7 +4,7 @@ import { googleJson } from '../../../lib/google';
 import { api, body, HttpError, sameOrigin } from '../../../lib/http';
 
 type DriveFile = { id: string; name: string; mimeType: string; webViewLink?: string; modifiedTime?: string; owners?: { displayName?: string; emailAddress?: string }[] };
-type CalendarEvent = { iCalUID?: string; id: string; summary?: string; description?: string; location?: string; hangoutLink?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; attendees?: { email?: string; displayName?: string; responseStatus?: string }[] };
+type CalendarEvent = { calendarName?: string; calendarColor?: string; iCalUID?: string; id: string; summary?: string; description?: string; location?: string; hangoutLink?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string }; attendees?: { email?: string; displayName?: string; responseStatus?: string }[] };
 type GmailMessage = { id: string; threadId: string; labelIds?: string[]; snippet?: string; internalDate?: string; payload?: { headers?: { name?: string; value?: string }[] } };
 
 function header(message: GmailMessage, name: string) {
@@ -29,16 +29,20 @@ export function GET(req: Request) {
       const to = new Date(from); to.setDate(to.getDate() + days);
       from.setUTCDate(from.getUTCDate() - 32);
       const base = 'https://www.googleapis.com/calendar/v3';
-      const calendars = new Set(['primary']);
+      const calendars = new Map([['primary', { name: 'Principal', color: '#4285f4' }]]);
       let warning = '';
       try {
         let pageToken = '';
         do {
-          const query = new URLSearchParams({ maxResults: '250', fields: 'nextPageToken,items(id,selected,primary,accessRole)' });
+          const query = new URLSearchParams({ maxResults: '250', fields: 'nextPageToken,items(id,selected,primary,accessRole,summary,summaryOverride,backgroundColor)' });
           if (pageToken) query.set('pageToken', pageToken);
-          const list = await googleJson<{ nextPageToken?: string; items?: { id: string; selected?: boolean; primary?: boolean; accessRole?: string }[] }>(owner, base + '/users/me/calendarList?' + query);
+          const list = await googleJson<{ nextPageToken?: string; items?: { id: string; selected?: boolean; primary?: boolean; accessRole?: string; summary?: string; summaryOverride?: string; backgroundColor?: string }[] }>(owner, base + '/users/me/calendarList?' + query);
           for (const cal of list.items || []) {
-            if (cal.selected && !cal.primary && cal.accessRole !== 'freeBusyReader') calendars.add(cal.id);
+            if ((!cal.selected && !cal.primary) || cal.accessRole === 'freeBusyReader') continue;
+            calendars.set(cal.primary ? 'primary' : cal.id, {
+              name: cal.summaryOverride || (cal.primary ? 'Principal' : cal.summary) || 'Calendario',
+              color: cal.backgroundColor || '#4285f4'
+            });
           }
           pageToken = list.nextPageToken || '';
         } while (pageToken);
@@ -58,7 +62,7 @@ export function GET(req: Request) {
         return events;
       }
       const unique = new Map<string, CalendarEvent>();
-      const ids = [...calendars];
+      const ids = [...calendars.keys()];
       for (let i = 0; i < ids.length; i += 5) {
         const batch = ids.slice(i, i + 5);
         const results = await Promise.allSettled(batch.map(readCalendar));
@@ -70,12 +74,13 @@ export function GET(req: Request) {
           }
           for (const event of result.value) {
             const key = JSON.stringify([event.iCalUID || event.id, event.start?.dateTime || event.start?.date]);
-            if (!unique.has(key)) unique.set(key, event);
+            const source = calendars.get(batch[index])!;
+            if (!unique.has(key)) unique.set(key, { ...event, calendarName: source.name, calendarColor: source.color });
           }
         });
       }
       const items = [...unique.values()].map(e => ({
-        id: e.id,
+        id: e.id, calendarName: e.calendarName, calendarColor: e.calendarColor,
         title: e.summary || 'Sin título',
         start: e.start?.dateTime || e.start?.date || '',
         end: e.end?.dateTime || e.end?.date || '',

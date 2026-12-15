@@ -279,3 +279,44 @@ body:has(.app.dark) { background: #153c46; }
 .orbit-eyebrow {text-transform:uppercase;letter-spacing:.12em;font-size:12px}
 @media(min-width:1050px){.app[data-layout="0"] .orbita-grid {grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr)}}
 @media(max-width:680px){.accountbar span {width:100%}.accountbar{gap:6px 16px}}
+
+.orbit-calendar .cal-today { background:transparent; border:1px solid var(--border-2); border-radius:20px; padding:6px 12px; color:var(--text); font-size:13px }
+.orbit-calendar .cal-today:hover,.orbit-calendar .orbit-mini-event:hover { background:var(--surface-3) }
+.orbit-calendar .orbit-date { border-radius:50%; width:38px; max-width:100%; height:38px; justify-self:center; padding:0 }
+.orbit-calendar .orbit-date.has-events::after { display:none }
+.orbit-calendar .orbit-date.selected { background:#1967d2; color:white; transform:none; box-shadow:none }
+.cal-dots { position:absolute; inset: auto 0 4px; display:flex; justify-content:center; gap:3px }
+.cal-dots i { width:5px; height:5px; border-radius:50%; box-shadow:0 0 0 0.6px #ffffff99 }
+.orbit-calendar .orbit-mini-event { padding:6px 10px; margin:7px 0; border-radius:5px; font-size:13px; overflow-wrap:anywhere }
+.orbit-calendar .orbit-mini-event time { min-width:78px }
+.orbit-calendar .orbit-mini-event small { font-size:12px }
+@media(max-width:520px){.orbit-calendar .orbit-mini-event {flex-wrap:wrap;gap:4px}.orbit-calendar .orbit-mini-event time {width:100%}.orbit-calendar .orbit-month-heading {flex-wrap:wrap}}
+body, body:has(.app.dark) {background:#000}
+body:has(.app:not(.dark)) {background:white}
+.app.dark {
+ color-scheme:dark;
+ --bg:#000;--bg-2:#020f12;--surface:#082c34;--surface-2:#051e24;--surface-3:#10414b;
+ --text:#fff;--text-2:#eefcff;--muted:#bdd6da;--muted-2:#a8c7cd;--border:#28515b;--border-2:#35616b;
+ --accent:#29e5f5;--accent-2:#72f4ff;--on-accent:#000;--accent-soft:#08444f;--accent-line:#29e5f561;
+}
+.app:not(.dark) {
+ color-scheme:light;
+ --bg:white;--bg-2:#f3fbfc;--surface:#fff;--surface-2:#f2fafb;--surface-3:#def7fb;
+ --text:#000;--text-2:#07343e;--muted:#365960;--muted-2:#42646b;--border:#c4dade;--border-2:#b1cfd5;
+ --accent:#00cee5;--accent-2:#005c6b;--on-accent:#000;--accent-soft:#d9faff;--accent-line:#00afc9;
+}
+.app {--warm:var(--accent-2);--warm-soft:var(--accent-soft);--violet:var(--accent-2);--violet-soft:var(--surface-2);--ai:var(--accent-2);--human:var(--text-2)}
+.app.welcome {background:radial-gradient(ellipse at 20% 10%,var(--surface),transparent 62%),var(--bg)}
+.app:not(.dark) :is(h1,h2,h3,.orbit-month-heading) {color:#063642}
+.app .orbita-grid .orbit-gmail,.app .orbit-mail-item.unread {background:var(--surface);color:var(--text);border-color:var(--border)}
+.app .orbit-gmail :is(.orbit-gmail-search,.orbit-mail-item:not(.unread)) {background:var(--surface-2);color:var(--text)}
+.app .orbit-gmail :is(.orbit-mail-tabs,.orbit-mail-item,.orbit-gmail-foot) {border-color:var(--border)}
+.app .orbit-gmail :is(.orbit-mail-snippet,time,.orbit-mail-empty,.orbit-gmail-foot,.orbit-mail-tabs button,.orbit-gmail-search>span),.app .orbit-gmail-search input::placeholder {color:var(--muted)}
+.app .orbit-gmail-search input {color:var(--text)}
+.app .orbit-gmail .orbit-mail-tabs button[aria-pressed=true] {color:var(--accent-2);border-color:var(--accent)}
+.app .orbit-gmail .orbit-mail-item:hover {background:var(--surface-3)}
+.app .orbit-gmail .unread .orbit-mail-dot,.app .orbit-gmail-foot .btn,.app .orbit-calendar .orbit-date.selected {background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.app .orbit-calendar .orbit-date[aria-current=date]:not(.selected) {box-shadow:inset 0 0 0 2px var(--accent)}
+.app .orbit-calendar .orbit-mini-event {background:var(--surface-2)}
+.app .orbit-calendar .orbit-mini-event:hover {background:var(--surface-3)}
+.app .orbit-calendar .cal-today {border-color:var(--accent);color:var(--accent-2)}
