@@ -29,7 +29,8 @@ export default function OrbitaDashboard(props: Props) {
   const filteredMail = props.mail.filter(m => (!onlyUnread || m.unread) && `${m.fromName} ${m.subject} ${m.snippet}`.toLocaleLowerCase('es').includes(mailSearch.toLocaleLowerCase('es')));
   const pending = props.tasks.filter(t => t.status !== 'Hecho');
   const person = props.people.find(p => p.email === selectedPerson);
-  const upcoming = props.events.filter(e => new Date(e.end).getTime() > Date.now()).sort((a, b) => a.start.localeCompare(b.start))[0];
+  const future = props.events.filter(e => new Date(e.end).getTime() > Date.now()).sort((a, b) => a.start.localeCompare(b.start));
+  const upcoming = future[0];
   const nextPrompt = pending.length ? `Ayudame a planificar el siguiente paso para: ${pending[0].title}.` : 'Ayudame a organizar mi próximo bloque de trabajo.';
   function moveMonth(direction: number) {
     const next = new Date(month.getFullYear(), month.getMonth() + direction, 1);
@@ -39,6 +40,16 @@ export default function OrbitaDashboard(props: Props) {
   return <div className="orbita-grid">
     <section className="card orbit-calendar" aria-label="Mini calendario">
       <div className="orbit-card-head"><h2>Tu calendario</h2><span className="orbit-caption">{props.privateMode ? props.calendarConnected ? 'Google Calendar' : 'Sin conectar' : 'Vista de ejemplo'}</span></div>
+      {future.length > 0 && <div className="upcoming-list">
+        <span className="orbit-caption">Próximos eventos</span>
+        {future.slice(0,3).map(e=>{
+          const start = new Date(e.allDay ? e.start.slice(0,10)+'T12:00:00' : e.start);
+          return <button className="orbit-mini-event" key={e.id} onClick={()=>props.onAgenda(dateKey(start))}>
+            <time>{start.toLocaleDateString('es-AR',{day:'numeric',month:'short'})} · {e.allDay?'Todo el día':time(e.start)}</time>
+            <span>{e.title}</span><span aria-hidden="true">↗</span>
+          </button>
+        })}
+      </div>}
       <div className="orbit-month-heading">
         <span>{month.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })}</span>
         <div className="row-flex"><button className="icon-btn" aria-label="Mes anterior" onClick={() => moveMonth(-1)}>‹</button><button className="icon-btn" aria-label="Mes siguiente" onClick={() => moveMonth(1)}>›</button></div>
@@ -53,7 +64,7 @@ export default function OrbitaDashboard(props: Props) {
         })}
       </div>
       <div className="orbit-day-events" aria-live="polite" key={selected}>
-        {selectedEvents.length ? selectedEvents.slice(0, 2).map(e => <button className="orbit-mini-event" key={e.id} onClick={() => props.onAgenda(selected)}><time>{e.allDay ? 'Todo el día' : time(e.start)}</time><span>{e.title}<small>{e.location || 'Google Calendar'}</small></span><span aria-hidden="true">↗</span></button>) : <div className="orbit-calendar-empty">{props.privateMode && !props.calendarConnected ? <button className="link" onClick={props.onConnect}>Conectá Google para traer tu agenda →</button> : 'Un poco de aire. Sin reuniones para este día.'}</div>}
+        {selectedEvents.length ? selectedEvents.slice(0, 2).map(e => <button className="orbit-mini-event" key={e.id} onClick={() => props.onAgenda(selected)}><time>{e.allDay ? 'Todo el día' : time(e.start)}</time><span>{e.title}<small>{e.location || 'Google Calendar'}</small></span><span aria-hidden="true">↗</span></button>) : <div className="orbit-calendar-empty">{props.privateMode && !props.calendarConnected ? <button className="link" onClick={props.onConnect}>Conectá Google para traer tu agenda →</button> : 'Sin eventos cargados para este día.'}</div>}
       </div>
       <button className="orbit-card-link" onClick={() => props.onAgenda(selected)}>Abrir agenda <span aria-hidden="true">↗</span></button>
     </section>
@@ -63,7 +74,7 @@ export default function OrbitaDashboard(props: Props) {
       <label className="orbit-gmail-search"><span aria-hidden="true">⌕</span><input value={mailSearch} onChange={e => setMailSearch(e.target.value)} aria-label="Buscar en los correos cargados" placeholder="Buscar en tu correo" /></label>
       <div className="orbit-mail-tabs" aria-label="Filtro de correo"><button aria-pressed={!onlyUnread} className={!onlyUnread ? 'active' : ''} onClick={() => setOnlyUnread(false)}>Principal</button><button aria-pressed={onlyUnread} className={onlyUnread ? 'active' : ''} onClick={() => setOnlyUnread(true)}>Sin leer <span>{props.mail.filter(m => m.unread).length}</span></button></div>
       <div className="orbit-mail-list">
-        {filteredMail.length ? filteredMail.slice(0, 4).map(m => <button className={`orbit-mail-item ${m.unread ? 'unread' : ''}`} key={m.id} onClick={() => props.onMail(m.id)}><span className="orbit-mail-dot" aria-label={m.unread ? 'Sin leer' : 'Leído'} /><span><span className="orbit-mail-from">{m.fromName}</span><span className="orbit-mail-subject">{m.subject}</span><span className="orbit-mail-snippet">{m.snippet}</span></span><time>{m.date ? new Date(m.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : ''}</time></button>) : <div className="orbit-mail-empty">{props.privateMode && !props.gmailConnected ? 'Tu correo aparece acá cuando conectás Gmail.' : 'No hay correos para este filtro.'}</div>}
+        {filteredMail.length ? filteredMail.slice(0, 6).map(m => <button className={`orbit-mail-item ${m.unread ? 'unread' : ''}`} key={m.id} onClick={() => props.onMail(m.id)}><span className="orbit-mail-dot" aria-label={m.unread ? 'Sin leer' : 'Leído'} /><span><span className="orbit-mail-from">{m.fromName}</span><span className="orbit-mail-subject">{m.subject}</span><span className="orbit-mail-snippet">{m.snippet}</span></span><time>{m.date ? new Date(m.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : ''}</time></button>) : <div className="orbit-mail-empty">{props.privateMode && !props.gmailConnected ? 'Tu correo aparece acá cuando conectás Gmail.' : 'No hay correos para este filtro.'}</div>}
       </div>
       <div className="orbit-gmail-foot"><span>{props.privateMode ? 'Tu bandeja, en tu espacio.' : 'Mensajes ficticios de la demo.'}</span><button className="btn" onClick={props.privateMode && props.gmailConnected ? () => props.onMail('') : props.onConnect}>{props.privateMode && props.gmailConnected ? 'Abrir bandeja ↗' : 'Conectar Gmail'}</button></div>
     </section>
