@@ -5,10 +5,12 @@ import { useAppearance } from './Appearance';
 import Logo from './Logo';
 import OrbitaDashboard from './OrbitaDashboard';
 import ConnectionGuide from './ConnectionGuide';
+import ContextImport from './ContextImport';
+import { contextPrompt, type ContextExtract } from '../lib/context-import';
 import { demoReply, sections, seed, workspaceSchema, type Workspace } from '../lib/domain';
 import { GOOGLE_SCOPES } from '../lib/scopes';
 
-type View = 'inicio' | 'agenda' | 'bandeja' | 'archivos' | 'equipo' | 'ajustes';
+type View = 'inicio' | 'agenda' | 'bandeja' | 'archivos' | 'contexto' | 'equipo' | 'ajustes';
 type Connection = { provider: string; model: string };
 type DriveItem = { id: string; title: string; mime: string; modified: string; link: string; owner: string };
 type EventItem = { id: string; title: string; start: string; end: string; allDay: boolean; location: string; join: string; description: string; attendees: { email: string; name: string }[] };
@@ -167,6 +169,8 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const [question, setQuestion] = useState('');
   const [contextIds, setContextIds] = useState<string[]>([]);
   const [showContext, setShowContext] = useState(false);
+  const [contextItems, setContextItems] = useState<ContextExtract[]>([]);
+  const [useWork, setUseWork] = useState(false);
 
   const [selectedMail, setSelectedMail] = useState<string>('');
   const [bandejaFilter, setBandejaFilter] = useState<'todo' | 'sinLeer'>('todo');
@@ -187,7 +191,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   }, []);
 
   useEffect(() => {
-    const views: View[] = ['inicio', 'agenda', 'bandeja', 'archivos', 'equipo', 'ajustes'];
+    const views: View[] = ['inicio', 'agenda', 'bandeja', 'archivos', 'contexto', 'equipo', 'ajustes'];
     const read = () => {
       const hash = window.location.hash.slice(1) as View;
       if (views.includes(hash)) setView(hash);
@@ -222,7 +226,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   useEffect(() => {
     if (authPending) return;
     let cancelled = false;
-    setReady(false); setDirty(false); setConnections([]); setActiveProvider('openrouter'); setConsent(false); setAssistant(false); setMessages([]); setContextIds([]);
+    setReady(false); setDirty(false); setConnections([]); setActiveProvider('openrouter'); setConsent(false); setAssistant(false); setMessages([]); setContextIds([]); setContextItems([]); setUseWork(false);
     setDrive([]); setEvents([]); setMail([]); setGoogleError(''); setGoogleStatus({ drive: null, calendar: null, gmail: null });
     if (privateMode) {
       Promise.all([request<{ workspace: Workspace; revision: number }>('/api/workspace'), request<Connection[]>('/api/connections')])
@@ -232,6 +236,9 @@ function App({ authConfigured }: { authConfigured: boolean }) {
           const ai = saved.find(c => c.provider === 'gemini') || saved.find(c => c.provider === 'openai') || saved.find(c => c.provider === 'anthropic');
           if (ai) setProvider(ai.provider as 'openai' | 'gemini' | 'anthropic');
           loadGoogle(saved.some(c => c.provider === 'google'));
+          request<{ items: ContextExtract[] }>('/api/context')
+            .then(context => { if (!cancelled) { setContextItems(context.items); setUseWork(context.items.length > 0); } })
+            .catch(() => { /* el contexto es opcional: si falla, el resto del espacio sigue */ });
         })
         .catch(e => { if (!cancelled) { setNotice(e instanceof Error ? e.message : 'No pudimos cargar tu espacio.'); setReady(true); } });
     } else {
@@ -370,10 +377,11 @@ function App({ authConfigured }: { authConfigured: boolean }) {
       if (privateMode) {
         if (!aiConnection) throw new Error('Conectá OpenRouter gratis desde Ajustes.');
         if (!consent) throw new Error('Marcá la autorización para usar tu proveedor de IA.');
-        const data = await request<{ answer: string }>('/api/chat', { method: 'POST', body: JSON.stringify({ question: q, documents: selected.map(d => d.id), provider: aiConnection.provider, consent: true }) });
+        const data = await request<{ answer: string }>('/api/chat', { method: 'POST', body: JSON.stringify({ question: q, documents: selected.map(d => d.id), provider: aiConnection.provider, workContext: useWork && contextItems.length > 0, consent: true }) });
         setMessages(m => [...m, { role: 'Vos', text: q }, { role: 'MarTwin', text: data.answer }]);
       } else {
-        setMessages(m => [...m, { role: 'Vos', text: q }, { role: 'MarTwin · Demo', text: demoReply(q, selected) }]);
+        const work = useWork && contextItems.length ? `\n\nContexto de trabajo que se enviaría:\n${contextPrompt(contextItems, 1500)}` : '';
+        setMessages(m => [...m, { role: 'Vos', text: q }, { role: 'MarTwin · Demo', text: demoReply(q, selected) + work }]);
       }
       setQuestion('');
     });
@@ -435,13 +443,14 @@ function App({ authConfigured }: { authConfigured: boolean }) {
 
   const title: Record<View, string> = {
     inicio: privateMode ? 'Buen día, ' + (session?.user?.name?.split(' ')[0] || 'de nuevo') + '.' : 'Buen día.',
-    agenda: 'Agenda', bandeja: 'Bandeja', archivos: 'Archivos', equipo: 'Contactos', ajustes: 'Ajustes'
+    agenda: 'Agenda', bandeja: 'Bandeja', archivos: 'Archivos', contexto: 'Contexto', equipo: 'Contactos', ajustes: 'Ajustes'
   };
   const subtitle: Record<View, string> = {
     inicio: `${fmtDayLong(new Date())} · ${todayEvents.length} reuniones, ${unread} sin leer y ${pending.length} pendientes.`,
     agenda: 'Lo que tenés esta semana, con los huecos para trabajar.',
     bandeja: 'Correo en un solo lugar. El asistente puede resumir y redactar.',
     archivos: 'Tu Drive y los documentos de MarTwin, en la misma vista.',
+    contexto: 'Tus sesiones con ChatGPT, Claude, Codex, Cursor u otros asistentes, para que MarTwin sepa en qué estás trabajando.',
     equipo: 'Las personas que aparecen en tu calendario.',
     ajustes: 'Tu cuenta, tus conexiones y el modelo del asistente.'
   };
@@ -457,7 +466,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
           </button>
           <button className={`new-button ${expandedNav === 'nuevo' ? 'nav-expanded' : ''}`} aria-label="Nuevo" title="Nuevo" onClick={() => { setExpandedNav(null); openAssistant(); setQuestion(''); }}><span aria-hidden="true">＋</span><span className="nav-label">Nuevo</span></button>
           <nav id="workspace-navigation" className="side-nav" aria-label="Navegación principal">
-            {([['inicio', 'Inicio'], ['agenda', 'Agenda'], ['bandeja', 'Bandeja'], ['archivos', 'Archivos'], ['equipo', 'Contactos']] as [View, string][]).map(([key, label]) => (
+            {([['inicio', 'Inicio'], ['agenda', 'Agenda'], ['bandeja', 'Bandeja'], ['archivos', 'Archivos'], ['contexto', 'Contexto'], ['equipo', 'Contactos']] as [View, string][]).map(([key, label]) => (
               <button key={key} className={`${view === key ? 'on' : ''} ${expandedNav === key ? 'nav-expanded' : ''}`} aria-label={label} title={label} aria-current={view === key ? 'page' : undefined} onClick={() => { setView(key); setExpandedNav(null); }}>
                 <NavIcon name={key} /><span className="nav-label">{label}</span>
                 {key === 'bandeja' && unread > 0 && <span className="nav-count">{unread}</span>}
@@ -672,6 +681,9 @@ function App({ authConfigured }: { authConfigured: boolean }) {
                 </div>}
               </>}
 
+              {/* ---------------- CONTEXTO ---------------- */}
+              {view === 'contexto' && <ContextImport privateMode={privateMode} items={contextItems} onItems={next => { setContextItems(next); if (next.length && !contextItems.length) setUseWork(true); }} notify={setNotice} request={request} />}
+
               {/* ---------------- EQUIPO ---------------- */}
               {view === 'equipo' && (people.length ? <div className="people-grid">{people.map(p => (
                 <div className="person-card" key={p.email}>
@@ -737,7 +749,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
                   <div className="seg wide"><button className={!dark ? 'on' : ''} onClick={() => { setDark(false); localStorage.setItem('martwin-theme', 'light'); }}>☀ Claro</button><button className={dark ? 'on' : ''} onClick={() => { setDark(true); localStorage.setItem('martwin-theme', 'dark'); }}>☾ Oscuro</button></div>
                   <div className="conn-row"><span className="conn-ic">✦</span><span><b>Animaciones y efectos</b><small>Transiciones suaves, profundidad y pulso del logo.</small></span><button className="btn sm" aria-pressed={motion} onClick={() => { setMotion(!motion); localStorage.setItem('martwin-motion', motion ? 'off' : 'on'); }}>{motion ? 'Desactivar' : 'Activar'}</button></div>
                   <div className="conn-row"><span className="conn-ic">↓</span><span><b>Exportar mi espacio</b><small>Documentos y tareas en JSON. Sin claves.</small></span><button className="btn sm" onClick={() => download('martwin-espacio.json', JSON.stringify(workspace, null, 2), 'application/json')}>Exportar</button></div>
-                  <div className="conn-row"><span className="conn-ic">🔒</span><span><b>Privacidad</b><small>Los archivos y correos no se guardan en la base. Solo preferencias y estado de conexiones.</small></span></div>
+                  <div className="conn-row"><span className="conn-ic">🔒</span><span><b>Privacidad</b><small>Los archivos y correos no se guardan en la base. El contexto importado se guarda cifrado y se borra desde Contexto.</small></span></div>
                 </section>
               </div>}
 
@@ -769,18 +781,19 @@ function App({ authConfigured }: { authConfigured: boolean }) {
           <div ref={chatEnd} />
         </div>
         <div className="chat-sug">
-          {['Resumir mi día', '¿Qué tengo que responder?', 'Revisar mis documentos'].map(s => <button className="chip" key={s} onClick={() => setQuestion(s)}>{s}</button>)}
+          {[...(contextItems.length ? ['¿En qué estoy trabajando?'] : []), 'Resumir mi día', '¿Qué tengo que responder?', 'Revisar mis documentos'].map(s => <button className="chip" key={s} onClick={() => setQuestion(s)}>{s}</button>)}
         </div>
         <div className="assistant-foot">
           <button className="context-toggle" onClick={() => setShowContext(!showContext)}>
             Contexto: {contextIds.length} documento{contextIds.length === 1 ? '' : 's'} <span>{showContext ? '▴' : '▾'}</span>
           </button>
+          {contextItems.length > 0 && <label className="work-toggle"><input type="checkbox" checked={useWork} onChange={e => { setUseWork(e.target.checked); setConsent(false); }} /><span>Sumar mi contexto de trabajo · {contextItems.length} sesiones</span></label>}
           {showContext && <div className="context-list">
             {workspace.documents.map(d => <label key={d.id}><input type="checkbox" checked={contextIds.includes(d.id)} disabled={!contextIds.includes(d.id) && contextIds.length >= 10} onChange={e => setContextIds(ids => e.target.checked ? [...ids, d.id] : ids.filter(id => id !== d.id))} /><span>{d.title}<small>{d.section}</small></span></label>)}
             {!workspace.documents.length && <p className="muted">No hay documentos.</p>}
           </div>}
           <textarea value={question} onChange={e => setQuestion(e.target.value)} placeholder="Escribí o pedí algo…" aria-label="Tu consulta" maxLength={4000} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); send(); } }} />
-          {privateMode && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>{aiConnection?.provider === 'openrouter' ? 'Autorizo enviar la consulta y los documentos elegidos a OpenRouter y al proveedor del modelo gratuito que seleccione.' : 'Autorizo enviar la consulta y los documentos elegidos a mi proveedor de IA.'}</span></label>}
+          {privateMode && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>{aiConnection?.provider === 'openrouter' ? `Autorizo enviar la consulta, los documentos elegidos${useWork && contextItems.length ? ' y mi contexto de trabajo' : ''} a OpenRouter y al proveedor del modelo gratuito que seleccione.` : `Autorizo enviar la consulta, los documentos elegidos${useWork && contextItems.length ? ' y mi contexto de trabajo' : ''} a mi proveedor de IA.`}</span></label>}
           <div className="assistant-actions">
             <span className="hint">{privateMode ? 'Máximo 20 consultas por día.' : 'Demo sin IA.'}</span>
             <button className="btn primary sm" disabled={!question.trim() || busy || (privateMode && !consent)} onClick={() => run(send)}>Enviar</button>
@@ -797,6 +810,7 @@ function NavIcon({ name }: { name: View }) {
     agenda: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
     bandeja: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
     archivos: <path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+    contexto: <><path d="M12 3 3 7.5l9 4.5 9-4.5z" /><path d="m3 12 9 4.5 9-4.5" /><path d="m3 16.5 9 4.5 9-4.5" /></>,
     equipo: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20c1.3-3.2 3.4-4.8 6-4.8s4.7 1.6 6 4.8" /><path d="M16 5.4a3 3 0 0 1 0 5.6M18 20c-.4-1.6-1-2.9-1.8-3.9" /></>,
     ajustes: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9 2 2 0 1 1-2.8 2.8 1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2 2 2 0 1 1-2.8-2.8A1.7 1.7 0 0 0 3.1 14a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9 2 2 0 1 1 2.8-2.8A1.7 1.7 0 0 0 10 3.1a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2 2 2 0 1 1 2.8 2.8A1.7 1.7 0 0 0 20.9 10a2 2 0 1 1 0 4 1.7 1.7 0 0 0-1.5 1z" /></>
   };
