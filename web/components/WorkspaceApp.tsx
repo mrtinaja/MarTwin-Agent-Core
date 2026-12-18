@@ -6,6 +6,7 @@ import Logo from './Logo';
 import OrbitaDashboard from './OrbitaDashboard';
 import ConnectionGuide from './ConnectionGuide';
 import ContextImport from './ContextImport';
+import ChatText from './ChatText';
 import { contextPrompt, type ContextExtract } from '../lib/context-import';
 import { demoReply, sections, seed, workspaceSchema, type Workspace } from '../lib/domain';
 import { GOOGLE_SCOPES } from '../lib/scopes';
@@ -776,7 +777,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
         </div>
         <div className="chat">
           {!messages.length && <div className="msg ai"><b>Buen día.</b> Puedo resumir tu día, redactar respuestas o revisar tus documentos. ¿Por dónde arrancamos?</div>}
-          {messages.map((m, i) => <div className={`msg ${m.role === 'Vos' ? 'me' : 'ai'}`} key={i}>{m.role !== 'Vos' && <span className="msg-role">{m.role}</span>}{m.text}</div>)}
+          {messages.map((m, i) => <div className={`msg ${m.role === 'Vos' ? 'me' : 'ai'}`} key={i}>{m.role !== 'Vos' && <span className="msg-role">{m.role}</span>}{m.role === 'Vos' ? <span className="msg-plain">{m.text}</span> : <ChatText text={m.text} />}</div>)}
           {busy && <p className="muted">Preparando respuesta…</p>}
           <div ref={chatEnd} />
         </div>

@@ -634,6 +634,17 @@ body:has(.app.dark) { background: #121413; }
 .msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 4px; }
 .msg.ai { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
 .msg.ai b { font-weight: 500; }
+.msg-plain { white-space: pre-wrap; }
+.chat-text > * { margin: 0; }
+.chat-text > * + * { margin-top: 8px; }
+.chat-text h4 { font-size: 13.5px; font-weight: 600; margin-top: 12px; }
+.chat-text ul, .chat-text ol { padding-left: 18px; }
+.chat-text li + li { margin-top: 3px; }
+.chat-text strong { font-weight: 600; }
+.chat-text code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 1px 4px; border-radius: 4px; background: var(--border); }
+.chat-text pre { font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre-wrap; padding: 8px 10px; border-radius: 8px; background: var(--border); }
+.chat-text a { color: inherit; text-decoration: underline; }
+.chat-text hr { border: 0; border-top: 1px solid var(--border); }
 .msg-role {
   display: block; font-size: 9px; font-weight: 500; letter-spacing: .09em;
   text-transform: uppercase; color: var(--muted-2); margin-bottom: 5px;
