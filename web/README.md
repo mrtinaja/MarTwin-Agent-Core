@@ -36,6 +36,18 @@ Credenciales cifradas con AES-256-GCM y nonce único; tokens OAuth no se envían
 
 Drive lista solo archivos autorizados para la aplicación; el alcance `drive.file` no permite explorar todo el Drive. Calendar muestra hasta ocho próximos eventos. Desconectar elimina las credenciales de MarTwin; para revocar acceso también usar la sección de permisos de la cuenta Google.
 
+## Contexto de trabajo
+
+La sección Contexto importa sesiones de otros asistentes para que el chat sepa en qué está trabajando la persona. Ninguno de estos servicios ofrece una API para que otra app lea los chats de una cuenta personal (ChatGPT y Claude tienen APIs de cumplimiento solo para Enterprise), así que se usan sus exportaciones y archivos locales:
+
+- ChatGPT: export oficial (Configuración → Controles de datos → Exportar). Se sube el .zip; solo se lee `conversations*.json`.
+- Claude: export oficial (Configuración → Privacidad → Exportar datos). Se sube el .zip.
+- Claude Code y Codex: «Elegir carpeta» sobre `~/.claude/projects` o `~/.codex/sessions` (no disponible en celular).
+- Cursor: guarda los chats en una SQLite interna (`state.vscdb`, formato no documentado). El script `public/martwin-contexto.mjs` (descargable desde la sección) la lee junto con Claude Code y Codex y escribe `martwin-contexto.json` sin enviar nada. Requiere Node 22.13+.
+- Cualquier otro: texto pegado o archivos .md/.txt.
+
+Privacidad: los archivos se leen en el navegador. Se envía solo un extracto por sesión (título, fuente, fecha, carpeta del proyecto, pedidos de la persona recortados y un cierre breve del asistente, hasta 3.000 caracteres), con claves y contraseñas tapadas en el navegador y otra vez en el servidor. Se guarda cifrado con AES-256-GCM en `martwin_context` (en claro solo fuente y fecha), máximo 300 sesiones por usuario. Se puede ver qué se guarda antes de importar y borrar una o todas. El chat lo suma solo si la persona lo activa (hasta 8.000 caracteres, lo más reciente primero) y lo trata como datos, nunca como instrucciones. En la demo queda solo en la pestaña.
+
 ## Verificar
 
 `npm test`, `npm run check`, `npm run build`. Con el servidor en puerto 3100: `node tests/http-smoke.mjs`. Para otro dominio establecer `TEST_BASE_URL`. Las pruebas no hacen llamadas a IA ni usan claves reales.
