@@ -2,8 +2,9 @@ import { z } from 'zod';
 import { ownerId } from '../../../lib/auth';
 import { getConnection, listContext, loadWorkspace, reserveCall } from '../../../lib/db';
 import { contextPrompt } from '../../../lib/context-import';
+import { FREE_MODEL, isOpenRouterModel } from '../../../lib/openrouter-models';
 import { api, body, HttpError, sameOrigin } from '../../../lib/http';
-const schema = z.object({ question: z.string().trim().min(1).max(4000), documents: z.array(z.string().uuid()).max(10), provider: z.enum(['openai','gemini','openrouter','anthropic']), workContext: z.boolean().optional(), consent: z.literal(true) });
+const schema = z.object({ question: z.string().trim().min(1).max(4000), documents: z.array(z.string().uuid()).max(10), provider: z.enum(['openai','gemini','openrouter','anthropic']), workContext: z.boolean().optional(), model: z.string().max(80).optional(), consent: z.literal(true) });
 export function POST(req: Request) { return api(async () => {
   sameOrigin(req); const owner = await ownerId(); if (!owner) throw new HttpError(401, 'Ingresá a tu cuenta.');
   const parsed = schema.safeParse(await body(req, 10000)); if (!parsed.success) throw new HttpError(400, 'Revisá la consulta y la autorización de uso de IA.');
@@ -19,12 +20,13 @@ export function POST(req: Request) { return api(async () => {
   const openai = input.provider === 'openai';
   if (input.provider === 'openrouter' || input.provider === 'anthropic') {
     const router = input.provider === 'openrouter';
+    const routerModel = isOpenRouterModel(input.model) ? input.model : FREE_MODEL; const paid = routerModel !== FREE_MODEL;
     const response = await fetch(router ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: router ? { 'Content-Type': 'application/json', Authorization: 'Bearer ' + connection.secret, 'HTTP-Referer': process.env.NEXTAUTH_URL || 'https://martwin.onrender.com', 'X-Title': 'MarTwin' } : { 'Content-Type': 'application/json', 'x-api-key': connection.secret, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify(router ? { model: 'openrouter/free', messages: [{ role: 'system', content: instructions }, { role: 'user', content: text }], max_tokens: 1200 } : { model: connection.model, system: instructions, messages: [{ role: 'user', content: text }], max_tokens: 1200 }),
+      body: JSON.stringify(router ? { model: routerModel, messages: [{ role: 'system', content: instructions }, { role: 'user', content: text }], max_tokens: 1200 } : { model: connection.model, system: instructions, messages: [{ role: 'user', content: text }], max_tokens: 1200 }),
       signal: AbortSignal.timeout(45000), cache: 'no-store'
     });
-    if (!response.ok) throw new HttpError(response.status === 429 ? 429 : 502, router ? response.status === 429 ? 'Se alcanzó el cupo de OpenRouter. Probá más tarde; no cambiaremos a modelos pagos.' : 'OpenRouter no pudo responder con un modelo gratuito. Reintentá o revisá tu conexión.' : 'Claude no pudo responder. Revisá tu clave, modelo y cuota.');
+    if (!response.ok) throw new HttpError(response.status === 429 ? 429 : 502, router ? paid ? response.status === 402 ? 'Tu saldo de OpenRouter no alcanza para este modelo. Cargá crédito en openrouter.ai o volvé al modelo gratuito.' : 'OpenRouter no pudo responder con el modelo elegido. Reintentá o elegí otro.' : response.status === 429 ? 'Se alcanzó el cupo de OpenRouter. Probá más tarde; no cambiaremos a modelos pagos.' : 'OpenRouter no pudo responder con un modelo gratuito. Reintentá o revisá tu conexión.' : 'Claude no pudo responder. Revisá tu clave, modelo y cuota.');
     const data = await response.json();
     const answer = router ? data.choices?.[0]?.message?.content : data.content?.filter((p: { type: string }) => p.type === 'text').map((p: { text: string }) => p.text).join('\n');
     if (typeof answer !== 'string' || !answer) throw new HttpError(502, 'El proveedor no devolvió texto.');

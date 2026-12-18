@@ -10,6 +10,7 @@ import ChatText from './ChatText';
 import { contextPrompt, type ContextExtract } from '../lib/context-import';
 import { demoReply, sections, seed, workspaceSchema, type Workspace } from '../lib/domain';
 import { GOOGLE_SCOPES } from '../lib/scopes';
+import { FREE_MODEL, isOpenRouterModel, openRouterLabel, openRouterModels } from '../lib/openrouter-models';
 
 type View = 'inicio' | 'agenda' | 'bandeja' | 'archivos' | 'contexto' | 'equipo' | 'ajustes';
 type Connection = { provider: string; model: string };
@@ -155,6 +156,8 @@ function App({ authConfigured }: { authConfigured: boolean }) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [provider, setProvider] = useState<'openai' | 'gemini' | 'anthropic'>('gemini');
   const [activeProvider, setActiveProvider] = useState('openrouter');
+  const [routerModel, setRouterModel] = useState<string>(FREE_MODEL);
+  useEffect(() => { const saved = localStorage.getItem('martwin-router-model'); if (isOpenRouterModel(saved)) setRouterModel(saved); }, []);
   const [secret, setSecret] = useState('');
   const [model, setModel] = useState('');
   const [modelList, setModelList] = useState<{ id: string; label: string }[]>([]);
@@ -378,7 +381,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
       if (privateMode) {
         if (!aiConnection) throw new Error('Conectá OpenRouter gratis desde Ajustes.');
         if (!consent) throw new Error('Marcá la autorización para usar tu proveedor de IA.');
-        const data = await request<{ answer: string }>('/api/chat', { method: 'POST', body: JSON.stringify({ question: q, documents: selected.map(d => d.id), provider: aiConnection.provider, workContext: useWork && contextItems.length > 0, consent: true }) });
+        const data = await request<{ answer: string }>('/api/chat', { method: 'POST', body: JSON.stringify({ question: q, documents: selected.map(d => d.id), provider: aiConnection.provider, model: aiConnection.provider === 'openrouter' ? routerModel : undefined, workContext: useWork && contextItems.length > 0, consent: true }) });
         setMessages(m => [...m, { role: 'Vos', text: q }, { role: 'MarTwin', text: data.answer }]);
       } else {
         const work = useWork && contextItems.length ? `\n\nContexto de trabajo que se enviaría:\n${contextPrompt(contextItems, 1500)}` : '';
@@ -725,9 +728,10 @@ function App({ authConfigured }: { authConfigured: boolean }) {
                 <section className="card set-card">
                   <h2>Asistente</h2>
                   <p>OpenRouter gratuito es la opción predeterminada al abrir MarTwin. Las APIs pagas solo se usan si las elegís.</p>
-                  <div className="openrouter-start"><span className="provider-title"><img src="/brands/openrouter.svg" width="25" height="25" alt="OpenRouter" />IA gratuita con OpenRouter</span><p>Autorizás tu cuenta personal. MarTwin elige un modelo gratuito disponible; nunca pasa a uno pago.</p><button className="btn primary" disabled={!privateMode || busy} onClick={() => run(connectOpenRouter)}>{connections.some(c => c.provider === 'openrouter') ? 'Volver a conectar OpenRouter' : 'Empezar con IA gratuita'}</button><small>{privateMode ? 'Requiere cuenta de OpenRouter. El cupo y la disponibilidad dependen del servicio.' : 'Primero ingresá con Google para guardar tu conexión.'}</small></div>
-                  {privateMode && <label className="field"><span>Asistente activo</span><select disabled={busy} value={activeProvider} onChange={e => { setActiveProvider(e.target.value); setConsent(false); }}><option value="openrouter">OpenRouter · modelos gratuitos</option>{connections.filter(c => ['openai', 'gemini', 'anthropic'].includes(c.provider)).map(c => <option key={c.provider} value={c.provider}>{({openai:'OpenAI',gemini:'Gemini',anthropic:'Claude',openrouter:'OpenRouter · modelos gratuitos'} as Record<string,string>)[c.provider]} · API paga</option>)}</select></label>}
-                  <details><summary style={{cursor:"pointer",padding:"12px 0"}}>Opcional · Conectar una API paga de OpenAI, Claude o Gemini</summary>
+                  <div className="openrouter-start"><span className="provider-title"><img src="/brands/openrouter.svg" width="25" height="25" alt="OpenRouter" />IA gratuita con OpenRouter</span><p>Un clic: autorizás tu cuenta de OpenRouter y MarTwin recibe una clave cifrada que nunca se muestra. Arranca con un modelo gratuito; Claude, GPT o Gemini solo si los elegís abajo.</p><button className="btn primary" disabled={!privateMode || busy} onClick={() => run(connectOpenRouter)}>{connections.some(c => c.provider === 'openrouter') ? 'Volver a conectar OpenRouter' : 'Empezar con IA gratuita'}</button><small>{privateMode ? 'Requiere cuenta de OpenRouter. El cupo y la disponibilidad dependen del servicio.' : 'Primero ingresá con Google para guardar tu conexión.'}</small></div>
+                  {privateMode && <label className="field"><span>Asistente activo</span><select disabled={busy} value={activeProvider} onChange={e => { setActiveProvider(e.target.value); setConsent(false); }}><option value="openrouter">OpenRouter · {openRouterLabel(routerModel)}</option>{connections.filter(c => ['openai', 'gemini', 'anthropic'].includes(c.provider)).map(c => <option key={c.provider} value={c.provider}>{({openai:'OpenAI',gemini:'Gemini',anthropic:'Claude',openrouter:'OpenRouter · modelos gratuitos'} as Record<string,string>)[c.provider]} · API paga</option>)}</select></label>}
+                  {privateMode && connections.some(c => c.provider === 'openrouter') && <label className="field"><span>Modelo con OpenRouter</span><select disabled={busy} value={routerModel} onChange={e => { setRouterModel(e.target.value); localStorage.setItem('martwin-router-model', e.target.value); setConsent(false); }}>{openRouterModels.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}</select>{routerModel !== FREE_MODEL && <small className="hint">Se cobra del saldo que cargues en openrouter.ai (Credits), con un pequeño recargo sobre el precio del proveedor. Sin saldo, la consulta no se hace.</small>}</label>}
+                  <details><summary style={{cursor:"pointer",padding:"12px 0"}}>Avanzado · Pegar tu propia clave de OpenAI, Claude o Gemini</summary>
                   <div className="ai-provider-logos" aria-label="Otros proveedores disponibles"><img src="/brands/openai.svg" width="22" height="22" alt="OpenAI" /><img src="/brands/anthropic.svg" width="22" height="22" alt="Claude" /><img src="/brands/gemini.svg" width="22" height="22" alt="Gemini" /><span>O conectá tu propia API</span></div>
                   <p className="hint">El uso directo de estas APIs puede requerir saldo y se factura por separado de sus suscripciones de chat.</p>
                   <label className="field"><span>Proveedor</span><select value={provider} disabled={!privateMode} onChange={e => { setProvider(e.target.value as 'openai' | 'gemini' | 'anthropic'); setSecret(''); setModel(''); setModelList([]); }}><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Claude (Anthropic)</option></select></label>
@@ -772,7 +776,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
       <aside className={`assistant ${assistant ? 'on' : ''}`} role="dialog" aria-label="Asistente" aria-hidden={!assistant}>
         <div className="assistant-head">
           <div className="orb small"><i /></div>
-          <div><b>Asistente</b><small>{aiConnection ? `${({gemini:'Gemini',openai:'OpenAI',anthropic:'Claude',openrouter:'OpenRouter'} as Record<string,string>)[aiConnection.provider]} · ${aiConnection.model}` : 'Sin modelo conectado'}</small></div>
+          <div><b>Asistente</b><small>{aiConnection ? `${({gemini:'Gemini',openai:'OpenAI',anthropic:'Claude',openrouter:'OpenRouter'} as Record<string,string>)[aiConnection.provider]} · ${aiConnection.provider === 'openrouter' ? openRouterLabel(routerModel) : aiConnection.model}` : 'Sin modelo conectado'}</small></div>
           <button className="icon-btn" onClick={() => setAssistant(false)} aria-label="Cerrar asistente">×</button>
         </div>
         <div className="chat">
@@ -794,7 +798,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
             {!workspace.documents.length && <p className="muted">No hay documentos.</p>}
           </div>}
           <textarea value={question} onChange={e => setQuestion(e.target.value)} placeholder="Escribí o pedí algo…" aria-label="Tu consulta" maxLength={4000} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); send(); } }} />
-          {privateMode && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>{aiConnection?.provider === 'openrouter' ? `Autorizo enviar la consulta, los documentos elegidos${useWork && contextItems.length ? ' y mi contexto de trabajo' : ''} a OpenRouter y al proveedor del modelo gratuito que seleccione.` : `Autorizo enviar la consulta, los documentos elegidos${useWork && contextItems.length ? ' y mi contexto de trabajo' : ''} a mi proveedor de IA.`}</span></label>}
+          {privateMode && <label className="consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>{aiConnection?.provider === 'openrouter' ? `Autorizo enviar la consulta, los documentos elegidos${useWork && contextItems.length ? ' y mi contexto de trabajo' : ''} a OpenRouter y ${routerModel === FREE_MODEL ? 'al proveedor del modelo gratuito que seleccione' : 'a ' + openRouterLabel(routerModel) + ', con cargo a mi saldo de OpenRouter'}.` : `Autorizo enviar la consulta, los documentos elegidos${useWork && contextItems.length ? ' y mi contexto de trabajo' : ''} a mi proveedor de IA.`}</span></label>}
           <div className="assistant-actions">
             <span className="hint">{privateMode ? 'Máximo 20 consultas por día.' : 'Demo sin IA.'}</span>
             <button className="btn primary sm" disabled={!question.trim() || busy || (privateMode && !consent)} onClick={() => run(send)}>Enviar</button>
