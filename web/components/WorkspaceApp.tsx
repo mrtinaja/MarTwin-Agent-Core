@@ -451,7 +451,7 @@ function App({ authConfigured }: { authConfigured: boolean }) {
     agenda: 'Lo que tenés esta semana, con los huecos para trabajar.',
     bandeja: 'Correo en un solo lugar. El asistente puede resumir y redactar.',
     archivos: 'Tu Drive y los documentos de MarTwin, en la misma vista.',
-    contexto: 'Tus sesiones con ChatGPT, Claude, Codex, Cursor u otros asistentes, para que MarTwin sepa en qué estás trabajando.',
+    contexto: 'Tus sesiones con ChatGPT, Claude, Gemini, Codex, Cursor u otros asistentes, para que MarTwin sepa en qué estás trabajando.',
     equipo: 'Las personas que aparecen en tu calendario.',
     ajustes: 'Tu cuenta, tus conexiones y el modelo del asistente.'
   };

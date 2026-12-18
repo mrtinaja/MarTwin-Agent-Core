@@ -111,3 +111,22 @@ test('El lector de zip encuentra y descomprime conversations.json sin leer el re
   assert.equal(await readZipText(zip, entries[2]), '[]');
   await assert.rejects(listZip(new Blob(['no es zip'])));
 });
+
+test('lee la actividad de Gemini de Google Takeout y agrupa por día', async () => {
+  const { parseContextFile } = await import('../lib/context-import.ts');
+  const activity = [
+    { header: 'Gemini Apps', title: 'Prompted armá el plan de la semana para MarTwin', time: '2026-12-17T18:00:00.000Z', products: ['Gemini Apps'], safeHtmlItem: [{ html: '<p>Listo: <b>tres</b> pasos &amp; un cierre.</p>' }] },
+    { header: 'Gemini Apps', title: 'Prompted mi clave es sk-abcdefghijklmnopqrstuvwx1234', time: '2026-12-17T10:00:00.000Z', products: ['Gemini Apps'] },
+    { header: 'Apps de Gemini', title: 'Instrucción: resumí el mail de Vocaturo', time: '2026-12-16T09:00:00.000Z', products: ['Apps de Gemini'] },
+    { header: 'Gemini Apps', title: 'Used Gemini Apps', time: '2026-12-16T08:00:00.000Z', products: ['Gemini Apps'] },
+    { header: 'Search', title: 'Searched for clima', time: '2026-12-16T07:00:00.000Z', products: ['Search'] }
+  ];
+  const sessions = parseContextFile('Takeout/Mi actividad/Apps de Gemini/MiActividad.json', JSON.stringify(activity));
+  assert.equal(sessions.length, 2);
+  const day = sessions.find(s => s.originalId === '2026-12-17')!;
+  assert.equal(day.source, 'gemini');
+  assert.equal(day.userMessages[0].startsWith('mi clave'), true);
+  assert.equal(day.userMessages[1], 'armá el plan de la semana para MarTwin');
+  assert.match(day.lastReply, /tres pasos & un cierre/);
+  assert.deepEqual(sessions.find(s => s.originalId === '2026-12-16')!.userMessages, ['resumí el mail de Vocaturo']);
+});

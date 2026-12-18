@@ -1,10 +1,10 @@
 // Lectores de sesiones de otros asistentes. Corren en el navegador (y en las pruebas):
 // los archivos originales nunca salen del equipo; solo se envía el extracto que arma `toExtract`.
 
-export const contextSources = ['chatgpt', 'claude', 'claude-code', 'codex', 'cursor', 'texto'] as const;
+export const contextSources = ['chatgpt', 'claude', 'claude-code', 'codex', 'cursor', 'gemini', 'texto'] as const;
 export type ContextSource = typeof contextSources[number];
 export const sourceLabel: Record<ContextSource, string> = {
-  chatgpt: 'ChatGPT', claude: 'Claude', 'claude-code': 'Claude Code', codex: 'Codex', cursor: 'Cursor', texto: 'Texto'
+  chatgpt: 'ChatGPT', claude: 'Claude', 'claude-code': 'Claude Code', codex: 'Codex', cursor: 'Cursor', gemini: 'Gemini', texto: 'Texto'
 };
 
 /** Sesión tal como se leyó: solo los pedidos de la persona y, como mucho, el último cierre del asistente. */
@@ -243,6 +243,36 @@ export function parsePlainText(text: string, name = 'Texto pegado', date = new D
 }
 
 /** Detecta el formato por nombre y contenido. Devuelve [] si no reconoce nada. */
+const GEMINI_PREFIX = /^(prompted|you asked|le preguntaste a gemini|preguntaste|instrucci[oó]n(es)?|se us[oó] la instrucci[oó]n|escribiste)\s*:?\s*/i;
+const stripHtml = (html: string) => html.replace(/<(br|\/p|\/li|\/h\d)\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+
+/** Gemini · Google Takeout → Mi actividad → Apps de Gemini, en formato JSON. Sin ids de chat: se agrupa por día. */
+export function parseGemini(data: unknown): RawSession[] {
+  if (!Array.isArray(data)) return [];
+  const days = new Map<string, { at: string; prompts: string[]; reply: string }>();
+  for (const item of data as Record<string, unknown>[]) {
+    if (!item || typeof item !== 'object') continue;
+    const tag = [item.header, ...(Array.isArray(item.products) ? item.products : [])].join(' ');
+    if (!/gemini|bard/i.test(tag) || typeof item.title !== 'string' || !GEMINI_PREFIX.test(item.title)) continue;
+    const prompt = keepUser(item.title.replace(GEMINI_PREFIX, ''));
+    const at = toIso(item.time);
+    if (!prompt || !at) continue;
+    const day = at.slice(0, 10);
+    const entry = days.get(day) || { at, prompts: [], reply: '' };
+    const html = Array.isArray(item.safeHtmlItem) ? (item.safeHtmlItem[0] as { html?: unknown } | undefined)?.html : undefined;
+    // Takeout lista de más nuevo a más viejo: el primero que aparece por día es el último.
+    if (!entry.prompts.length && typeof html === 'string') entry.reply = stripHtml(html);
+    if (at > entry.at) entry.at = at;
+    entry.prompts.unshift(prompt);
+    days.set(day, entry);
+  }
+  return [...days].flatMap(([day, e]) => {
+    const s = finish({ source: 'gemini', originalId: day, title: '', date: e.at, project: 'Gemini', userMessages: e.prompts, lastReply: e.reply });
+    return s ? [s] : [];
+  });
+}
+
 export function parseContextFile(name: string, text: string, modified?: number): RawSession[] {
   const lower = name.toLowerCase();
   if (lower.endsWith('.jsonl')) return parseClaudeCode(text, name).length ? parseClaudeCode(text, name) : parseCodex(text, name);
@@ -252,6 +282,7 @@ export function parseContextFile(name: string, text: string, modified?: number):
     const bundle = parseBundle(data); if (bundle.length) return bundle;
     if (Array.isArray(data) && data.some(c => c && typeof c === 'object' && 'mapping' in c)) return parseChatGPT(data);
     if (Array.isArray(data) && data.some(c => c && typeof c === 'object' && 'chat_messages' in c)) return parseClaudeAi(data);
+    if (Array.isArray(data) && data.some(c => c && typeof c === 'object' && 'header' in c && 'title' in c)) return parseGemini(data);
     return [];
   }
   if (/\.(md|txt|markdown)$/.test(lower)) return parsePlainText(text, name.split(/[\\/]/).pop() || name, modified ? new Date(modified).toISOString() : undefined);

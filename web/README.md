@@ -41,6 +41,7 @@ Drive lista solo archivos autorizados para la aplicación; el alcance `drive.fil
 La sección Contexto importa sesiones de otros asistentes para que el chat sepa en qué está trabajando la persona. Ninguno de estos servicios ofrece una API para que otra app lea los chats de una cuenta personal (ChatGPT y Claude tienen APIs de cumplimiento solo para Enterprise), así que se usan sus exportaciones y archivos locales:
 
 - ChatGPT: export oficial (Configuración → Controles de datos → Exportar). Se sube el .zip; solo se lee `conversations*.json`.
+- Gemini: Google Takeout → Mi actividad (formato JSON) → solo «Apps de Gemini». Se sube el .zip; solo se lee el `MyActivity.json` de la carpeta de Gemini. Takeout no separa los chats, así que se arma una sesión por día.
 - Claude: export oficial (Configuración → Privacidad → Exportar datos). Se sube el .zip.
 - Claude Code y Codex: «Elegir carpeta» sobre `~/.claude/projects` o `~/.codex/sessions` (no disponible en celular).
 - Cursor: guarda los chats en una SQLite interna (`state.vscdb`, formato no documentado). El script `public/martwin-contexto.mjs` (descargable desde la sección) la lee junto con Claude Code y Codex y escribe `martwin-contexto.json` sin enviar nada. Requiere Node 22.13+.

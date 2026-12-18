@@ -12,7 +12,7 @@ type Props = {
   request: <T>(url: string, init?: RequestInit) => Promise<T>;
 };
 
-const ZIP_ENTRY = /(^|\/)(conversations(-\d+)?|martwin-contexto)\.json$/i;
+const ZIP_ENTRY = /(^|\/)(conversations(-\d+)?|martwin-contexto)\.json$|(gemini|bard)[^/]*\/(my ?activity|mi ?actividad)[^/]*\.json$/i;
 const MAX_FILE = 300 * 1024 * 1024;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const fmtDate = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) || d.getTime() <= 0 ? 'sin fecha' : d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }); };
@@ -22,6 +22,7 @@ const guides: { source: ContextSource | 'cursor-script'; title: string; steps: s
   { source: 'claude', title: 'Claude', steps: 'En claude.ai o la app de escritorio: Configuración → Privacidad → Exportar datos. Te llega un correo con un .zip: subilo acá tal cual.' },
   { source: 'claude-code', title: 'Claude Code', steps: 'Tocá «Elegir carpeta» y abrí .claude\\projects dentro de tu carpeta de usuario (en Windows podés pegar %USERPROFILE%\\.claude\\projects en la barra del diálogo; en Mac o Linux, ~/.claude/projects).' },
   { source: 'codex', title: 'Codex', steps: 'Tocá «Elegir carpeta» y abrí .codex\\sessions dentro de tu carpeta de usuario (%USERPROFILE%\\.codex\\sessions o ~/.codex/sessions).' },
+  { source: 'gemini', title: 'Gemini', steps: 'En takeout.google.com: «Anular selección», marcá solo «Mi actividad», en «Varios formatos» elegí JSON y en «Todos los datos de actividad incluidos» dejá solo «Apps de Gemini». Te llega un correo con un .zip: subilo acá tal cual. Takeout guarda tus preguntas y respuestas pero no separa los chats: se arma una sesión por día.' },
   { source: 'cursor-script', title: 'Cursor', steps: 'Cursor guarda los chats en una base interna que la web no puede abrir. Descargá el script, corré «node martwin-contexto.mjs» en una terminal y subí el martwin-contexto.json que genera. El script no envía nada: solo escribe ese archivo, y también junta Claude Code y Codex.' },
   { source: 'texto', title: 'Cualquier otro', steps: 'Copiá el chat de otro asistente (Gemini, Copilot, Perplexity…) o tus notas y pegalo abajo, o subí un .md o .txt.' }
 ];
@@ -137,7 +138,7 @@ export default function ContextImport({ privateMode, items, onItems, notify, req
   return <div className="context-page">
     <section className="card set-card context-import">
       <h2>Traer sesiones</h2>
-      <p>Subí el export de ChatGPT o Claude, elegí la carpeta de sesiones de Claude Code o Codex, o pegá cualquier chat. Todo se lee en este navegador.</p>
+      <p>Subí el export de ChatGPT, Claude o Gemini, elegí la carpeta de sesiones de Claude Code o Codex, o pegá cualquier chat. Todo se lee en este navegador.</p>
       <div className="row-flex">
         <label className="btn primary file-label">Subir archivos<input type="file" multiple accept=".zip,.json,.jsonl,.md,.markdown,.txt" disabled={Boolean(scanning) || saving} onChange={e => { void readFiles(e.target.files); e.target.value = ''; }} /></label>
         <label className="btn file-label folder-pick">Elegir carpeta<input type="file" multiple disabled={Boolean(scanning) || saving} {...{ webkitdirectory: '' }} onChange={e => { void readFiles(e.target.files); e.target.value = ''; }} /></label>
@@ -197,7 +198,7 @@ export default function ContextImport({ privateMode, items, onItems, notify, req
           <p>{g.steps}</p>
           {g.source === 'cursor-script' && <a className="btn sm" href="/martwin-contexto.mjs" download>Descargar script ↓</a>}
         </details>)}
-        <p className="hint pad-hint">ChatGPT, Claude y Cursor no ofrecen una API para que otra app lea tus chats: por eso se usa el export oficial o el script local.</p>
+        <p className="hint pad-hint">ChatGPT, Claude, Gemini y Cursor no ofrecen una API para que otra app lea tus chats: por eso se usa el export oficial o el script local.</p>
       </section>
     </div>
   </div>;
