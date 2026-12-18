@@ -781,9 +781,9 @@ function App({ authConfigured }: { authConfigured: boolean }) {
           {busy && <p className="muted">Preparando respuesta…</p>}
           <div ref={chatEnd} />
         </div>
-        <div className="chat-sug">
+        {!messages.length && <div className="chat-sug">
           {[...(contextItems.length ? ['¿En qué estoy trabajando?'] : []), 'Resumir mi día', '¿Qué tengo que responder?', 'Revisar mis documentos'].map(s => <button className="chip" key={s} onClick={() => setQuestion(s)}>{s}</button>)}
-        </div>
+        </div>}
         <div className="assistant-foot">
           <button className="context-toggle" onClick={() => setShowContext(!showContext)}>
             Contexto: {contextIds.length} documento{contextIds.length === 1 ? '' : 's'} <span>{showContext ? '▴' : '▾'}</span>

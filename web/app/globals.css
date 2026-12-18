@@ -615,7 +615,7 @@ body:has(.app.dark) { background: #121413; }
 }
 .scrim.on { opacity: 1; pointer-events: auto; }
 .assistant {
-  position: fixed; top: 0; right: 0; height: 100vh; width: 396px; max-width: 92vw;
+  position: fixed; top: 0; right: 0; height: 100vh; height: 100dvh; width: 440px; max-width: 92vw;
   background: var(--surface); border-left: 1px solid var(--border); z-index: 50;
   display: flex; flex-direction: column; transform: translateX(102%);
   transition: transform .26s cubic-bezier(.3, .8, .3, 1);
@@ -629,10 +629,10 @@ body:has(.app.dark) { background: #121413; }
 .assistant-head b { font-size: 13.5px; font-weight: 500; display: block; }
 .assistant-head small { display: block; font-size: 10.5px; color: var(--muted-2); }
 .assistant-head .icon-btn { margin-left: auto; }
-.chat { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.chat { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .msg { max-width: 88%; font-size: 13px; line-height: 1.55; padding: 10px 13px; border-radius: 12px; overflow-wrap: anywhere; }
 .msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 4px; }
-.msg.ai { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.msg.ai { max-width: 100%; align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
 .msg.ai b { font-weight: 500; }
 .msg-plain { white-space: pre-wrap; }
 .chat-text > * { margin: 0; }
@@ -670,7 +670,7 @@ body:has(.app.dark) { background: #121413; }
 .context-list small { display: block; color: var(--muted-2); font-size: 9.5px; margin-top: 2px; }
 .context-list p { margin: 6px 0; }
 .assistant-foot textarea {
-  resize: none; height: 64px; border: 1px solid var(--border); background: var(--surface-2);
+  resize: none; height: 52px; border: 1px solid var(--border); background: var(--surface-2);
   border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5;
 }
 .assistant-foot textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
